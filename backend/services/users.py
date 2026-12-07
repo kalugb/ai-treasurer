@@ -198,4 +198,4 @@ async def get_current_user(request: Request) -> dict:
 
 async def current_owner_id(user: dict = Depends(get_current_user)) -> str:
     """The signed-in user's key, to use wherever a route used to take a client-sent ownerId/userId."""
-    return user["userKey"]
+    return user["userkey"]
