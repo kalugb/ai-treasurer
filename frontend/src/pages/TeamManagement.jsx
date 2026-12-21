@@ -1,5 +1,5 @@
 /* eslint-disable react-hooks/set-state-in-effect */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import Icon from '../components/Icon'
 import { button } from '../components/button'
 import { teamsAPI } from '../api/teams'
@@ -100,6 +100,90 @@ function MemberRow({ member, index, onChange, onRemove, canRemove }) {
 	)
 }
 
+const EXAMPLE_FOLDER_ID = '1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms'
+const HIDE_DELAY_MS = 150 // long enough to move the pointer from the icon onto the panel
+const chip = 'rounded bg-paper px-1.5 py-0.5 font-mono text-[11px] break-all [overflow-wrap:anywhere] text-ink'
+const stepList = 'mt-1.5 grid list-decimal gap-1 pl-4 marker:font-bold marker:text-blue'
+
+// "i" icon that opens a help panel (same hover/click/Esc behaviour as ExplainButton). The panel anchors to the nearest `relative` parent.
+function FolderIdHelpIcon() {
+	const [open, setOpen] = useState(false)
+	const [pinned, setPinned] = useState(false) // a click pins the panel open until the next click outside it
+	const timer = useRef(null)
+	const buttonRef = useRef(null)
+	const panelRef = useRef(null)
+	const panelId = useId()
+
+	useEffect(() => () => clearTimeout(timer.current), [])
+	useEffect(() => {
+		if (!pinned) return
+		const onDown = (event) => {
+			if (buttonRef.current?.contains(event.target) || panelRef.current?.contains(event.target)) return
+			setPinned(false)
+			setOpen(false)
+		}
+		document.addEventListener('mousedown', onDown)
+		return () => document.removeEventListener('mousedown', onDown)
+	}, [pinned])
+	const show = () => { clearTimeout(timer.current); setOpen(true) }
+	const hideSoon = () => {
+		if (pinned) return
+		clearTimeout(timer.current)
+		timer.current = setTimeout(() => setOpen(false), HIDE_DELAY_MS)
+	}
+	const toggle = (event) => {
+		event.preventDefault() // the icon sits inside a <label>: never focus the input behind it
+		event.stopPropagation()
+		clearTimeout(timer.current)
+		setPinned(!pinned)
+		setOpen(!pinned)
+	}
+
+	return (
+		<>
+			<button
+				ref={buttonRef}
+				type="button"
+				className="grid size-5 place-items-center rounded-full text-muted transition hover:text-blue focus-visible:outline-[3px] focus-visible:outline-blue-ring"
+				aria-label="How to find the Google Drive folder ID"
+				aria-expanded={open}
+				aria-describedby={open ? panelId : undefined}
+				onMouseEnter={show} onMouseLeave={hideSoon} onFocus={show} onBlur={hideSoon} onClick={toggle}
+				onKeyDown={(event) => { if (event.key === 'Escape' && open) { setOpen(false); setPinned(false); event.stopPropagation() } }}
+			>
+				<Icon name="info" size={15} />
+			</button>
+			{open && (
+				<div ref={panelRef} className="absolute top-full right-0 z-20 pt-2" onMouseEnter={show} onMouseLeave={hideSoon}>
+					<div id={panelId} role="note" className="grid max-h-72 w-110 max-w-[calc(100vw-6rem)] gap-4 overflow-y-auto rounded-xl border border-line bg-white p-3.5 text-left text-xs leading-[1.5] font-normal whitespace-normal text-ink shadow-xl min-[560px]:grid-cols-2">
+						<section>
+							<h3 className="text-[10px] font-bold tracking-[0.12em] uppercase text-muted">How to get the folder ID</h3>
+							<ol className={stepList}>
+								<li>Open <strong>drive.google.com</strong> and sign in.</li>
+								<li>Open the folder that holds this team's receipts.</li>
+								<li>Copy the part of the address after <code className={chip}>/folders/</code>.</li>
+							</ol>
+							<p className="mt-2 text-muted">Example address:</p>
+							<code className={`${chip} mt-1 block`}>https://drive.google.com/drive/folders/{EXAMPLE_FOLDER_ID}</code>
+							<p className="mt-2 text-muted">The folder ID is:</p>
+							<code className={`${chip} mt-1 block`}>{EXAMPLE_FOLDER_ID}</code>
+						</section>
+						<section>
+							<h3 className="text-[10px] font-bold tracking-[0.12em] uppercase text-muted">How to connect Google Drive</h3>
+							<ol className={stepList}>
+								<li>Open <strong>Settings</strong> from the sidebar.</li>
+								<li>Find the <strong>Google</strong> card.</li>
+								<li>Press <strong>Connect Google</strong> and approve access.</li>
+							</ol>
+							<p className="mt-2 rounded-lg bg-amber-50 p-2 text-amber-900">The folder must belong to the connected Google account, or sync won't find it.</p>
+						</section>
+					</div>
+				</div>
+			)}
+		</>
+	)
+}
+
 function TeamModal({ team, teams, onClose, onSave, serverError }) {
 	const editing = Boolean(team)
 	const [name, setName] = useState(team?.name || '')
@@ -162,7 +246,7 @@ function TeamModal({ team, teams, onClose, onSave, serverError }) {
 					{errors.budget && <span className="font-normal text-red-600">{errors.budget}</span>}
 				</label>
 				<label className={field}>
-					<span>Google Drive folder ID {fieldRecommended}</span>
+					<span className="relative flex items-center gap-1.5">Google Drive folder ID {fieldRecommended} <FolderIdHelpIcon /></span>
 					<div className="flex items-center gap-2">
 						<input className={`${input} flex-1`} value={googleDriveFolderId} onChange={(event) => { setGoogleDriveFolderId(event.target.value); setRemoval(null) }} placeholder="e.g. 1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms" />
 						<button
