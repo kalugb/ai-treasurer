@@ -46,7 +46,7 @@ export default function CashFlow({ goTo }) {
 						))}
 					</div>
 					{/* the active section is mounted alone, so it always loads fresh data (e.g. the summary after an edit) */}
-					{tab === 'flow' && <CashFlowSummary orgId={orgId} ownerId={ownerId} />}
+					{tab === 'flow' && <CashFlowSummary orgId={orgId} ownerId={ownerId} goToTab={setTab} />}
 					{tab === 'in' && <CashInSection orgId={orgId} ownerId={ownerId} />}
 					{tab === 'out' && <Reimbursement organization={organization} />}
 				</>

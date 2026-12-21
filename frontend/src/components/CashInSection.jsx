@@ -20,7 +20,8 @@ export default function CashInSection({ orgId, ownerId }) {
 	const { readOnly } = useSnapshotMode()
 	const [data, setData] = useState(EMPTY)
 	const [version, setVersion] = useState(0)
-	const [editing, setEditing] = useState(null) // null = closed, {} = add, record = edit
+	const [editing, setEditing] = useState(() => (!readOnly && sessionStorage.getItem('autoAddCashIn') === '1' ? {} : null)) // null = closed, {} = add, record = edit; the flag is set by the Cash flow summary's empty state
+	useEffect(() => { sessionStorage.removeItem('autoAddCashIn') }, []) // one-shot: removed after the initial state read it (not in the initializer, StrictMode runs that twice)
 	const [selecting, setSelecting] = useState(false)
 	const [selectedIds, setSelectedIds] = useState(new Set())
 	const [confirming, setConfirming] = useState(false)
@@ -172,6 +173,7 @@ export default function CashInSection({ orgId, ownerId }) {
 												<span className="mx-auto grid size-11 place-items-center rounded-xl bg-blue-soft text-blue"><Icon name="plus" size={20} /></span>
 												<h3 className="mt-4 font-display text-[16px]">{records.length ? 'No matching records' : 'No cash in yet'}</h3>
 												<p className="mt-1 text-xs text-muted">{records.length ? 'Try another search.' : 'Add a cash in record to start tracking money received.'}</p>
+												{!records.length && !readOnly && <button className={`${button.primary} mt-4`} type="button" onClick={() => setEditing({})}><Icon name="plus" size={16} /> Add cash in</button>}
 											</div>
 										</div>
 									</td>

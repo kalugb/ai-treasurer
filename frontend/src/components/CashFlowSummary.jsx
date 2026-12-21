@@ -3,6 +3,7 @@ import Icon from './Icon'
 import { button } from './button'
 import { cashInAPI } from '../api/cashin'
 import { useToast } from '../context/toast'
+import { useSnapshotMode } from '../context/snapshotMode'
 
 const card = 'min-h-37.5 rounded-[14px] border p-5.5 max-[820px]:min-h-auto max-[560px]:p-4'
 const th = 'pb-3 pr-3 pl-0 text-left text-[10px] font-bold tracking-[0.06em] uppercase text-muted'
@@ -12,8 +13,9 @@ const FIRST_PAGE = 5 // the summary shows only the latest few entries
 const MORE_PAGE = 20
 const EMPTY = { balance: 0, totalCashIn: 0, totalReimbursement: 0, cashInCount: 0, reimbursementCount: 0, history: [], total: 0, hasMore: false }
 
-export default function CashFlowSummary({ orgId, ownerId }) {
+export default function CashFlowSummary({ orgId, ownerId, goToTab }) {
 	const { push } = useToast()
+	const { readOnly } = useSnapshotMode()
 	const [data, setData] = useState(EMPTY)
 	const [loadingMore, setLoadingMore] = useState(false)
 	const [typeFilter, setTypeFilter] = useState('all')
@@ -47,6 +49,8 @@ export default function CashFlowSummary({ orgId, ownerId }) {
 		.filter((h) => !q || h.name.toLowerCase().includes(q) || (h.detail ?? '').toLowerCase().includes(q))
 		.sort((a, b) => dateOrder === 'desc' ? b.date.localeCompare(a.date) : a.date.localeCompare(b.date))
 	const filtered = typeFilter !== 'all' || q || dateOrder !== 'desc'
+	// hand off to the target tab, which opens its add modal once on mount (flags are read in CashInSection / Reimbursement)
+	const startAdd = (flag, tab) => { sessionStorage.setItem(flag, '1'); goToTab(tab) }
 
 	return (
 		<>
@@ -121,6 +125,12 @@ export default function CashFlowSummary({ orgId, ownerId }) {
 												<span className="mx-auto grid size-11 place-items-center rounded-xl bg-blue-soft text-blue"><Icon name="sync" size={20} /></span>
 												<h3 className="mt-4 font-display text-[16px]">{data.history.length ? 'No matching entries' : 'No cash flow yet'}</h3>
 												<p className="mt-1 text-xs text-muted">{data.history.length ? 'Try another filter or search.' : 'Add cash in or a reimbursement record to see it here.'}</p>
+												{!data.history.length && !readOnly && goToTab && (
+													<div className="mt-4 flex flex-wrap justify-center gap-2">
+														<button className={button.primary} type="button" onClick={() => startAdd('autoAddCashIn', 'in')}><Icon name="plus" size={16} /> Add cash in</button>
+														<button className={button.secondary} type="button" onClick={() => startAdd('autoAddReimbursement', 'out')}><Icon name="plus" size={16} /> Add reimbursement</button>
+													</div>
+												)}
 											</div>
 										</div>
 									</td>

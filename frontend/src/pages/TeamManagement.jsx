@@ -513,6 +513,7 @@ export default function TeamManagement() {
 							<span className="mx-auto grid size-11 place-items-center rounded-xl bg-blue-soft text-blue"><Icon name="users" size={20} /></span>
 							<h2 className="mt-4 font-display text-[16px]">No teams yet</h2>
 							<p className="mt-1 text-xs text-muted">Add your first team for {organization.orgName}.</p>
+							{!readOnly && <button className={`${button.primary} mt-4`} type="button" onClick={() => setShowForm(true)}><Icon name="plus" size={16} /> Add team</button>}
 						</div>
 					</div>
 				)}

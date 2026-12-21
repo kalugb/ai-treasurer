@@ -73,6 +73,7 @@ export default function AIHistory({ goTo }) {
 							<span className="mb-4 grid size-12 place-items-center rounded-[14px] bg-blue-soft text-blue"><Icon name="insight" size={22} /></span>
 							<h3 className="font-display text-[17px]">No AI scan usage yet</h3>
 							<p className="mt-2 max-w-90 text-[13px] leading-normal text-muted">Scans from the upload form, "Scan with AI" on a receipt and AI fill runs will appear here.</p>
+							<button className={`${button.primary} mt-5`} type="button" onClick={() => goTo('folders')}><Icon name="receipt" size={16} /> Go to Receipts management</button>
 						</div>
 					) : (
 						<div className="grid">
