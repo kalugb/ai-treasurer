@@ -22,6 +22,7 @@ import { ToastProvider } from './context/ToastProvider'
 import { BulkScanProvider } from './context/BulkScanProvider'
 import ToastStack from './components/ToastStack'
 import BulkReviewModal from './components/BulkReviewModal'
+import OnboardingTour from './components/OnboardingTour'
 
 export default function App() {
 	const [page, setPage] = useState(() => {
@@ -111,6 +112,7 @@ export default function App() {
 					<SyncStatusPill />
 					<AgentStatusPill />
 					<BulkReviewModal />
+					<OnboardingTour />
 					<ToastStack />
 				</AgentRunProvider>
 			</SyncStatusProvider>

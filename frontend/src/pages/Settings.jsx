@@ -4,6 +4,7 @@ import { usersAPI } from '../api/users'
 import { dispatchUserChange } from '../hooks/useCurrentUser'
 import { useToast } from '../context/toast'
 import Integration from './Integration'
+import { startTour } from '../hooks/useOnboardingTour'
 
 const field = 'h-10.5 w-full rounded-[7px] border border-line bg-paper px-3 text-ink outline-none focus:border-blue focus:shadow-[0_0_0_3px_var(--color-blue-ring)]'
 const CURRENCIES = [['MYR', 'Malaysian Ringgit'], ['USD', 'US Dollar'], ['CAD', 'Canadian Dollar'], ['GBP', 'Pound Sterling']]
@@ -87,6 +88,7 @@ export default function Settings() {
 					<label className="flex items-center justify-between gap-3.5"><span><strong className="text-xs">Monthly spending summaries</strong><small className="mt-1 block text-muted">Receive a plain-English recap</small></span><input type="checkbox" className="h-5 w-9 accent-blue" checked={settings?.monthlySummaries ?? false} disabled={!settings} onChange={(e) => saveSetting('monthlySummaries', e.target.checked)} /></label>
 					<label className="flex items-center justify-between gap-3.5"><span><strong className="text-xs">Review reminders</strong><small className="mt-1 block text-muted">Get notified when receipts need attention</small></span><input type="checkbox" className="h-5 w-9 accent-blue" checked={settings?.reviewReminders ?? false} disabled={!settings} onChange={(e) => saveSetting('reviewReminders', e.target.checked)} /></label>
 					<label className="grid gap-1.75 text-xs font-bold text-ink">Default currency<select className={field} value={settings?.currency ?? 'MYR'} disabled={!settings} onChange={(e) => saveSetting('currency', e.target.value)}>{CURRENCIES.map(([code, name]) => <option key={code} value={code}>{code} — {name}</option>)}</select></label>
+					<div className="flex items-center justify-between gap-3.5"><span><strong className="text-xs">Product tour</strong><small className="mt-1 block text-muted">Walk through the sidebar again</small></span><button type="button" className={button.secondary} onClick={startTour}>Replay the tour</button></div>
 				</article>
 			</section>
 			<Integration />

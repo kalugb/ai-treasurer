@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Icon from './Icon'
 import { navGroups } from '../api/mockData'
 import { useSelectedOrganization } from '../hooks/useSelectedOrganization'
@@ -6,6 +6,7 @@ import { useCurrentUser, userInitials } from '../hooks/useCurrentUser'
 import { useAuth } from '../context/auth'
 import Modal from './Modal'
 import { button } from './button'
+import { TOUR_OPENED_EVENT, TOUR_CLOSED_EVENT } from '../hooks/useOnboardingTour'
 
 const navFocus = 'focus-visible:outline-[3px] focus-visible:outline-blue-ring focus-visible:outline-offset-2'
 
@@ -20,6 +21,20 @@ export default function Sidebar({ page, setPage }) {
 		return active ? { [active.label]: true } : {}
 	}) // groups opened by click
 	const [confirmLogout, setConfirmLogout] = useState(false)
+	const pinnedBeforeTour = useRef(null)
+	useEffect(() => {
+		// the onboarding tour needs every nav item visible; the groups go back to how they were when it ends
+		const open = () => {
+			setPinned((p) => { pinnedBeforeTour.current ??= p; return Object.fromEntries(navGroups.map((g) => [g.label, true])) })
+		}
+		const close = () => {
+			if (pinnedBeforeTour.current) setPinned(pinnedBeforeTour.current)
+			pinnedBeforeTour.current = null
+		}
+		window.addEventListener(TOUR_OPENED_EVENT, open)
+		window.addEventListener(TOUR_CLOSED_EVENT, close)
+		return () => { window.removeEventListener(TOUR_OPENED_EVENT, open); window.removeEventListener(TOUR_CLOSED_EVENT, close) }
+	}, [])
 	return (
 		<div className="sticky top-0 h-svh w-(--sidebar-width) max-w-[50%] min-w-55 shrink-0 max-[560px]:w-14.5 max-[560px]:min-w-14.5">
 			<aside className="flex h-full w-full flex-col overflow-hidden border-r border-line bg-sidebar pt-7 pr-3.5 pb-4.5 pl-3.5 transition-[width] duration-150 ease-out max-[560px]:px-2">
@@ -46,6 +61,7 @@ export default function Sidebar({ page, setPage }) {
 										{group.items.map((item) => (
 											<button
 												key={item.id}
+												data-tour={item.id}
 												className={`flex min-h-10 w-full items-center gap-3 rounded-[9px] border-0 px-3 text-left text-[14px] whitespace-nowrap text-muted transition-colors duration-200 ease-out hover:bg-blue-soft hover:text-blue max-[560px]:justify-center max-[560px]:px-0 ${navFocus} ${page === item.id ? 'bg-blue-soft text-blue' : ''}`}
 												onClick={() => setPage(item.id)}
 											>

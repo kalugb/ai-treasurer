@@ -20,6 +20,7 @@ A treasurer's workspace for clubs and societies. It tracks team budgets, receipt
 - **Snapshots**: save a point-in-time copy of an organization and browse the whole app read-only from it.
 - **AI agent**: persisted multi-conversation chat with read-only access to your teams, budgets and receipts, file attachments, long-term memory (vector search) and Excel export. Runs keep going if you leave the page.
 - **AI scan history**: every receipt scan and bulk AI run for the last 14 days, with what the AI answered and what it saved.
+- **Onboarding tour**: the first time you sign in, a spotlight walks through the sidebar pages (Next / Back / Skip, or the arrow keys and Esc). It is saved on your account so it shows once; replay it from Settings.
 
 ## Tech stack
 

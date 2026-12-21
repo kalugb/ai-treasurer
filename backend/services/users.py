@@ -26,7 +26,7 @@ USER_COLLECTION = "users"
 DEFAULT_USER_KEY = "1"
 EMAIL_NOT_VERIFIED = "Verify your email to continue."
 CURRENCIES = ("MYR", "USD", "CAD", "GBP")
-DEFAULT_SETTINGS = {"currency": "MYR", "monthlySummaries": True, "reviewReminders": True}
+DEFAULT_SETTINGS = {"currency": "MYR", "monthlySummaries": True, "reviewReminders": True, "onboardingDone": False}
 USERNAME_RE = re.compile(r"^[a-z0-9_.]{3,30}$")
 
 

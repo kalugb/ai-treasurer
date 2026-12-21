@@ -10,6 +10,7 @@ class UserSettingsUpdate(BaseModel):
     currency: Literal[CURRENCIES] | None = None
     monthlySummaries: bool | None = None
     reviewReminders: bool | None = None
+    onboardingDone: bool | None = None  # set once the sidebar tour has been finished or skipped
 
 
 class UserUpdate(BaseModel):
