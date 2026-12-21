@@ -2,6 +2,7 @@ import { useState } from 'react'
 import Modal from './Modal'
 import Icon from './Icon'
 import { button } from './button'
+import { fieldRequired } from './fieldMarks'
 
 // Ask for a group name. `existing` = names already used in the team (picking one adds to that group).
 // Mounted only while open (`{open && <GroupNameModal ... />}`), so every open starts from `initial`.
@@ -33,7 +34,7 @@ export default function GroupNameModal({ title, initial = '', existing, submitLa
 			</>
 		}>
 			<form id="group-name-form" onSubmit={submit}>
-				<label className="grid gap-1.5 text-xs font-bold text-ink">Group name
+				<label className="grid gap-1.5 text-xs font-bold text-ink"><span>Group name {fieldRequired}</span>
 					<input className="h-10 rounded-lg border border-line bg-white px-3 text-[13px] font-normal outline-none focus:border-blue focus:shadow-[0_0_0_3px_var(--color-blue-ring)]" value={name} onChange={(event) => setName(event.target.value)} maxLength={80} list="receipt-group-names" placeholder="e.g. Trip to KL" autoFocus />
 				</label>
 				<datalist id="receipt-group-names">{existing.map((item) => <option key={item} value={item} />)}</datalist>

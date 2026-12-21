@@ -2,6 +2,7 @@ import { useState } from 'react'
 import Icon from './Icon'
 import { button } from './button'
 import ReceiptPickerModal from './ReceiptPickerModal'
+import { fieldRequired, fieldOptional } from './fieldMarks'
 
 const field = 'grid gap-1.75 text-xs font-bold text-ink'
 const input = 'h-10.5 w-full rounded-[7px] border border-line bg-paper px-3 text-ink outline-none focus:border-blue focus:shadow-[0_0_0_3px_var(--color-blue-ring)]'
@@ -114,11 +115,11 @@ export default function AddReimbursementModal({ initial, onClose, onSave, teams 
 
                 <form className="grid gap-4.5" onSubmit={submit}>
                     <label className={field}>
-                        Name
+                        <span>Name {fieldRequired}</span>
                         <input autoFocus className={input} value={form.name} onChange={set('name')} placeholder="e.g. Team lunch" maxLength={200} required />
                     </label>
                     <label className={field}>
-                        Team
+                        <span>Team {fieldRequired}</span>
                         <select className={input} value={teamChoice} onChange={pickTeam} required>
                             <option value="" disabled>Select a team</option>
                             {teams.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
@@ -127,13 +128,13 @@ export default function AddReimbursementModal({ initial, onClose, onSave, teams 
                     </label>
                     {teamChoice === OTHER && (
                         <label className={field}>
-                            Custom team
+                            <span>Custom team {fieldRequired}</span>
                             <input className={input} value={form.team} onChange={set('team')} placeholder="e.g. Marketing" maxLength={200} required />
                         </label>
                     )}
                     {realTeam && (
                         <div className={field}>
-                            <span>Receipts involved</span>
+                            <span>Receipts involved {fieldOptional}</span>
                             <p className="font-normal text-[11px] leading-[1.5] text-muted">Receipts marked as reimbursed can't have their amount edited afterwards.</p>
                             {form.legacyNames.length > 0 && (
                                 <p className="rounded-lg bg-paper px-3 py-2 text-[11px] font-semibold text-muted">
@@ -157,11 +158,11 @@ export default function AddReimbursementModal({ initial, onClose, onSave, teams 
                     )}
                     <div className="grid grid-cols-2 gap-3 max-[480px]:grid-cols-1">
                         <label className={field}>
-                            Amount
+                            <span>Amount {fieldRequired}</span>
                             <input className={input} type="number" min="0" step="0.01" value={form.amount} onChange={set('amount')} placeholder="0.00" required />
                         </label>
                         <label className={field}>
-                            Date
+                            <span>Date {fieldRequired}</span>
                             <input className={input} type="date" value={form.date} onChange={set('date')} required />
                         </label>
                     </div>

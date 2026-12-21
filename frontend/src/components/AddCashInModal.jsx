@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import Icon from './Icon'
 import ZoomableImage from './ZoomableImage'
 import { button } from './button'
+import { fieldRequired, fieldOptional } from './fieldMarks'
 import { API_BASE_URL } from '../api/client'
 
 const field = 'grid gap-1.75 text-xs font-bold text-ink'
@@ -92,26 +93,26 @@ export default function AddCashInModal({ initial, onClose, onSave }) {
 
 				<form className="grid gap-4.5" onSubmit={submit}>
 					<label className={field}>
-						Name
+						<span>Name {fieldRequired}</span>
 						<input autoFocus className={input} value={form.name} onChange={set('name')} placeholder="e.g. Alumni donation" maxLength={200} required />
 					</label>
 					<label className={field}>
-						Source
+						<span>Source {fieldRequired}</span>
 						<input className={input} value={form.source} onChange={set('source')} placeholder="e.g. Alumni association" maxLength={200} required />
 					</label>
 					<div className="grid grid-cols-2 gap-3 max-[480px]:grid-cols-1">
 						<label className={field}>
-							Amount
+							<span>Amount {fieldRequired}</span>
 							<input className={input} type="number" min="0" step="0.01" inputMode="decimal" value={form.amount} onChange={set('amount')} placeholder="0.00" required />
 						</label>
 						<label className={field}>
-							Date
+							<span>Date {fieldRequired}</span>
 							<input className={input} type="date" value={form.date} onChange={set('date')} required />
 						</label>
 					</div>
 
 					<div className={field}>
-						<label htmlFor="cashin-proof">Proof image (optional)</label>
+						<label htmlFor="cashin-proof">Proof image {fieldOptional}</label>
 						<input
 							id="cashin-proof"
 							className="text-[13px] font-normal text-ink file:mr-3 file:rounded-[7px] file:border-0 file:bg-blue-soft file:px-3 file:py-2 file:text-xs file:font-bold file:text-blue"

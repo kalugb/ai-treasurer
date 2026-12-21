@@ -4,6 +4,7 @@ import Icon from '../components/Icon'
 import { button } from '../components/button'
 import { teamsAPI } from '../api/teams'
 import { receiptsAPI } from '../api/receipts'
+import { fieldRequired, fieldOptional, fieldRecommended } from '../components/fieldMarks'
 import { OrganizationRequiredEmptyState } from '../components/OrganizationContext'
 import { useSelectedOrganization } from '../hooks/useSelectedOrganization'
 import { useSnapshotMode } from '../context/snapshotMode'
@@ -73,14 +74,14 @@ function MemberRow({ member, index, onChange, onRemove, canRemove }) {
 	return (
 		<div className="grid grid-cols-[1fr_1fr_auto] items-end gap-2 rounded-lg border border-line bg-paper p-3 max-[560px]:grid-cols-1">
 			<label className={field}>
-				Member
+				<span>Member {fieldRequired}</span>
 				<select className={input} value={member.name} onChange={(event) => onChange(index, 'name', event.target.value)}>
 					<option value="">Select a user</option>
 					{users.map((user) => <option key={user} value={user}>{user}</option>)}
 				</select>
 			</label>
 			<label className={field}>
-				Role
+				<span>Role {fieldRequired}</span>
 				<select className={input} value={isCustomRole ? 'Custom' : member.role} onChange={(event) => onChange(index, 'role', event.target.value === 'Custom' ? '' : event.target.value)}>
 					{roles.map((role) => <option key={role} value={role}>{role}</option>)}
 					<option value="Custom">Custom role</option>
@@ -91,7 +92,7 @@ function MemberRow({ member, index, onChange, onRemove, canRemove }) {
 			</button>
 			{isCustomRole && (
 				<label className={`grid gap-2 text-xs font-bold text-ink max-[560px]:col-span-1 ${member.role ? 'col-span-2' : 'col-span-2'}`}>
-					Custom role
+					<span>Custom role {fieldRequired}</span>
 					<input className={input} value={member.role} onChange={(event) => onChange(index, 'role', event.target.value)} placeholder="e.g. Advisor" />
 				</label>
 			)}
@@ -147,14 +148,13 @@ function TeamModal({ team, teams, onClose, onSave, serverError }) {
 		>
 			<form className="grid gap-5" onSubmit={submit} noValidate>
 				<label className={field}>
-					Team name
+					<span>Team name {fieldRequired}</span>
 					<input className={input} value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Marketing" aria-invalid={Boolean(errors.name)} />
 					{errors.name && <span className="font-normal text-red-600">{errors.name}</span>}
 					{serverError && <span className="font-normal text-red-600">{serverError}</span>}
 				</label>
 				<label className={field}>
-					Team budget set
-					<span className="text-[11px] font-normal text-muted">Optional</span>
+					<span>Team budget set {fieldOptional}</span>
 					<div className="relative">
 						<span className="absolute inset-y-0 left-3 grid place-items-center text-muted">RM</span>
 						<input className={`${input} pl-9`} type="number" min="0" step="0.01" value={budget} onChange={(event) => setBudget(event.target.value)} placeholder="0.00" aria-invalid={Boolean(errors.budget)} />
@@ -162,8 +162,7 @@ function TeamModal({ team, teams, onClose, onSave, serverError }) {
 					{errors.budget && <span className="font-normal text-red-600">{errors.budget}</span>}
 				</label>
 				<label className={field}>
-					Google Drive folder ID
-					<span className="text-[11px] font-normal text-muted">Optional</span>
+					<span>Google Drive folder ID {fieldRecommended}</span>
 					<div className="flex items-center gap-2">
 						<input className={`${input} flex-1`} value={googleDriveFolderId} onChange={(event) => { setGoogleDriveFolderId(event.target.value); setRemoval(null) }} placeholder="e.g. 1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms" />
 						<button
@@ -178,7 +177,7 @@ function TeamModal({ team, teams, onClose, onSave, serverError }) {
 					<p className="text-[11px] text-muted">Find this in the Google Drive folder URL: drive.google.com/drive/folders/<strong>FOLDER_ID</strong></p>
 				</label>
 				<fieldset className="grid gap-3">
-					<legend className="text-xs font-bold text-ink">Team members <span className="font-normal text-muted">Optional</span></legend>
+					<legend className="text-xs font-bold text-ink">Team members {fieldOptional}</legend>
 					<div className="grid gap-2">
 						{members.map((member, index) => (
 							<MemberRow key={index} member={member} index={index} onChange={updateMember} onRemove={(memberIndex) => setMembers((current) => current.filter((_, itemIndex) => itemIndex !== memberIndex))} canRemove />

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import Icon from './Icon'
 import ZoomableImage from './ZoomableImage'
 import { button } from './button'
+import { fieldOptional } from './fieldMarks'
 
 // Image (zoom/pan) on the left, receipt details + Amount/Label/Notes form on the right.
 // Shared by the receipt preview and the "set missing amounts" modal.
@@ -84,8 +85,8 @@ export default function ReceiptEditor({ receipt, readOnly, onSave, onScan, actio
 					<fieldset disabled={readOnly} className="contents">
 					<div className="mb-3 flex flex-wrap items-center gap-3"><button className={`${button.secondary} disabled:opacity-60`} type="button" onClick={scan} disabled={scanning || saving}><Icon name={scanning ? 'spinner' : 'receipt'} size={16} /> {scanning ? 'Scanning…' : 'Scan with AI'}</button>{scanNote && <p className="text-xs text-muted">{scanNote}</p>}</div>
 					<label className="grid gap-1.5 text-xs font-bold text-ink">Amount<input className="h-10 rounded-lg border border-line bg-white px-3 text-[13px] outline-none focus:border-blue focus:shadow-[0_0_0_3px_var(--color-blue-ring)] disabled:cursor-not-allowed disabled:bg-paper disabled:text-muted" type="number" min="0" step="0.01" inputMode="decimal" placeholder="0.00" value={amount} onChange={(event) => setAmount(event.target.value)} disabled={receipt.reimbursed} aria-describedby={receipt.reimbursed ? 'amount-locked' : undefined} />{receipt.reimbursed && <span id="amount-locked" className="text-[11px] font-semibold text-muted">Locked: this receipt is reimbursed in record “{receipt.reimbursement.name}”. Set the record to Not reimbursed to change it.</span>}</label>
-					<label className="mt-3 grid gap-1.5 text-xs font-bold text-ink">Label (optional)<input className="h-10 rounded-lg border border-line bg-white px-3 text-[13px] outline-none focus:border-blue focus:shadow-[0_0_0_3px_var(--color-blue-ring)]" type="text" placeholder="e.g. Team lunch" value={label} onChange={(event) => setLabel(event.target.value)} /></label>
-					<label className="mt-3 grid gap-1.5 text-xs font-bold text-ink">Notes (optional)<textarea className="min-h-24 rounded-lg border border-line bg-white px-3 py-2 text-[13px] outline-none focus:border-blue focus:shadow-[0_0_0_3px_var(--color-blue-ring)]" placeholder="Personal notes about this receipt" value={description} onChange={(event) => setDescription(event.target.value)} /></label>
+					<label className="mt-3 grid gap-1.5 text-xs font-bold text-ink"><span>Label {fieldOptional}</span><input className="h-10 rounded-lg border border-line bg-white px-3 text-[13px] outline-none focus:border-blue focus:shadow-[0_0_0_3px_var(--color-blue-ring)]" type="text" placeholder="e.g. Team lunch" value={label} onChange={(event) => setLabel(event.target.value)} /></label>
+					<label className="mt-3 grid gap-1.5 text-xs font-bold text-ink"><span>Notes {fieldOptional}</span><textarea className="min-h-24 rounded-lg border border-line bg-white px-3 py-2 text-[13px] outline-none focus:border-blue focus:shadow-[0_0_0_3px_var(--color-blue-ring)]" placeholder="Personal notes about this receipt" value={description} onChange={(event) => setDescription(event.target.value)} /></label>
 					{saveError && <p className="mt-2 text-xs font-bold text-red-700">{saveError}</p>}
 					</fieldset>
 					{!readOnly && <div className="mt-4 flex items-center justify-between gap-3">{actions ?? <span />}<button className={`${button.primary} disabled:opacity-60`} type="submit" disabled={saving}><Icon name={saving ? 'spinner' : 'check'} size={15} /> {saving ? 'Saving…' : submitLabel}</button></div>}

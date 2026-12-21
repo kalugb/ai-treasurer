@@ -5,6 +5,7 @@ import { button } from './button'
 import { pdfFirstPageToImageUrl } from '../api/pdfPreview'
 import { agentAPI } from '../api/agent'
 import { receiptsAPI } from '../api/receipts'
+import { fieldRequired, fieldOptional } from './fieldMarks'
 
 const field = 'grid gap-1.75 text-xs font-bold text-ink'
 const input = 'h-10.5 w-full rounded-[7px] border border-line bg-paper px-3 text-ink outline-none focus:border-blue focus:shadow-[0_0_0_3px_var(--color-blue-ring)]'
@@ -157,7 +158,7 @@ export default function AddReceiptModal({ open, onClose, onUpload, scanContext }
 				<form className="grid grid-cols-1 gap-6 min-[720px]:grid-cols-[1.2fr_1fr]" onSubmit={submit}>
 					<div className="flex flex-col gap-4.5">
 						<label className={field}>
-							Receipt file
+							<span>Receipt file {fieldRequired}</span>
 							<input
 								className="text-[13px] font-normal text-ink file:mr-3 file:rounded-[7px] file:border-0 file:bg-blue-soft file:px-3 file:py-2 file:text-xs file:font-bold file:text-blue"
 								type="file"
@@ -188,17 +189,17 @@ export default function AddReceiptModal({ open, onClose, onUpload, scanContext }
 
 					<div className="flex flex-col gap-4.5">
 						<label className={field}>
-							Receipt name
+							<span>Receipt name {fieldRequired}</span>
 							<input autoFocus className={input} value={receiptName} onChange={(event) => setReceiptName(event.target.value)} placeholder="e.g. Office supplies" required />
 						</label>
 
 						<label className={field}>
-							Amount
+							<span>Amount {fieldRequired}</span>
 							<input className={input} type="number" min="0" step="0.01" inputMode="decimal" value={receiptAmount} onChange={(event) => setReceiptAmount(event.target.value)} placeholder="0.00" required />
 						</label>
 
 						<label className={field}>
-							Description (optional)
+							<span>Description {fieldOptional}</span>
 							<textarea className="min-h-24 flex-1 rounded-[7px] border border-line bg-paper px-3 py-2 text-[13px] font-normal text-ink outline-none focus:border-blue focus:shadow-[0_0_0_3px_var(--color-blue-ring)]" value={description} onChange={(event) => setDescription(event.target.value)} placeholder="Notes about this receipt" />
 						</label>
 
