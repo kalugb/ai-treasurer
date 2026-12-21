@@ -17,6 +17,7 @@ import { useSyncStatus } from '../context/syncStatus'
 import { useToast } from '../context/toast'
 import { useSnapshotMode } from '../context/snapshotMode'
 import { useGoogleIntegration } from '../hooks/useGoogleIntegration'
+import { syncHelp } from '../components/explain'
 import { useBulkScan } from '../context/bulkScan'
 import Modal from '../components/Modal'
 
@@ -363,7 +364,8 @@ export default function Folders({ goTo }) {
 							selectableCount={selectableIds.length} allSelected={allSelected} onSelectAll={() => setSelectedIds(allSelected ? new Set() : new Set(selectableIds))}
 							duplicateCounts={{ pending: duplicateCount('pending'), confirmed: duplicateCount('confirmed'), dismissed: duplicateCount('dismissed') }}
 							readOnly={readOnly} selecting={selecting} selectMode={selectMode} selectedCount={selectedIds.size} deleting={deleting}
-							refreshing={refreshing} syncing={syncing} canSync={Boolean(team?.googleDriveFolderId)}
+							refreshing={refreshing} syncing={syncing} canSync={Boolean(team?.googleDriveFolderId) && (drive.connected || drive.loading)}
+							syncHelp={syncHelp({ connected: drive.connected, loading: drive.loading, folderId: team?.googleDriveFolderId, syncing })}
 							unsetCount={unsetCount} localCount={localReceiptCount}
 							onRefresh={handleRefresh} onSync={handleSync} onFillMissing={() => setAmountsOpen(true)}
 							onSelect={() => { setSelectMode('delete'); setSelecting(true) }} onGroupSelect={() => { setSelectMode('group'); setSelecting(true) }}

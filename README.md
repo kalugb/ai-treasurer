@@ -21,6 +21,7 @@ A treasurer's workspace for clubs and societies. It tracks team budgets, receipt
 - **AI agent**: persisted multi-conversation chat with read-only access to your teams, budgets and receipts, file attachments, long-term memory (vector search) and Excel export. Runs keep going if you leave the page.
 - **AI scan history**: every receipt scan and bulk AI run for the last 14 days, with what the AI answered and what it saved.
 - **Onboarding tour**: the first time you sign in, a spotlight walks through the sidebar pages (Next / Back / Skip, or the arrow keys and Esc). It is saved on your account so it shows once; replay it from Settings.
+- **Explained buttons**: on the Receipts page, an unavailable action (Sync Google Drive, Set missing amounts, Group receipts, Select for deletion) shows a small "?" badge. Hover, focus or click it to see why the button is off and what to do (for Sync, a checklist of Drive connected / folder ID set).
 
 ## Tech stack
 

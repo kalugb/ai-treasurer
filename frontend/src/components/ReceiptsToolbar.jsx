@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import Icon from './Icon'
 import { button } from './button'
+import ExplainButton from './ExplainButton'
 
 const control = 'h-9 w-full rounded-lg border border-line bg-white px-2.5 text-[12px] outline-none focus:border-blue focus:shadow-[0_0_0_3px_var(--color-blue-ring)]'
 const label = 'grid gap-1.5 text-xs font-bold text-ink'
@@ -13,7 +14,7 @@ const off = 'disabled:cursor-not-allowed disabled:opacity-50'
 // filters = { source, reimbursed, duplicates, search, order }; onFilter(key, value) changes one of them.
 export default function ReceiptsToolbar({
 	count, filters, onFilter, onClear, duplicateCounts, groupOptions, groupView, onGroupView, selectableCount, allSelected, onSelectAll,
-	readOnly, selecting, selectMode, selectedCount, deleting, refreshing, syncing, canSync, unsetCount, localCount,
+	readOnly, selecting, selectMode, selectedCount, deleting, refreshing, syncing, canSync, syncHelp, unsetCount, localCount,
 	onRefresh, onSync, onFillMissing, onSelect, onGroupSelect, onDelete, onGroup, onCancelSelect, onAdd,
 }) {
 	const filtering = filters.source !== 'all' || filters.reimbursed !== 'all' || filters.duplicates !== 'all' || filters.group !== 'all' || filters.search.trim() !== ''
@@ -52,10 +53,10 @@ export default function ReceiptsToolbar({
 					) : (
 						<>
 							<button className={`${button.outline} ${off}`} type="button" onClick={onRefresh} disabled={refreshing} title="Re-read from the database (picks up external edits)"><Icon name={refreshing ? 'spinner' : 'sync'} size={15} /> {refreshing ? 'Refreshing…' : 'Refresh'}</button>
-							{!readOnly && <button className={`${button.secondary} ${off}`} type="button" onClick={onSync} disabled={syncing || !canSync} title={canSync ? 'Sync receipts from the team’s Google Drive folder' : 'This team has no Google Drive folder set'}><Icon name={syncing ? 'spinner' : 'sync'} size={15} /> {syncing ? 'Syncing…' : 'Sync Google Drive'}</button>}
-							{!readOnly && <button className={`${button.warning} ${off}`} type="button" onClick={onFillMissing} disabled={unsetCount === 0} title="Step through Drive receipts that have no amount"><Icon name="edit" size={15} /> Set missing amounts ({unsetCount})</button>}
-							{!readOnly && <button className={`${button.outline} ${off}`} type="button" onClick={onGroupSelect} disabled={count === 0} title="Select receipts to put in one named group"><Icon name="folder" size={15} /> Group receipts</button>}
-							{!readOnly && <button className={`${button.dangerSoft} ${off}`} type="button" onClick={onSelect} disabled={localCount === 0} title="Select local-upload receipts to delete"><Icon name="check" size={15} /> Select for deletion</button>}
+							{!readOnly && <ExplainButton label="Sync Google Drive" {...syncHelp} className={`${button.secondary} ${off}`} onClick={onSync} disabled={syncing || !canSync} title={canSync ? 'Sync receipts from the team’s Google Drive folder' : undefined}><Icon name={syncing ? 'spinner' : 'sync'} size={15} /> {syncing ? 'Syncing…' : 'Sync Google Drive'}</ExplainButton>}
+							{!readOnly && <ExplainButton label="Set missing amounts" why="Every receipt already has an amount." what="Nothing to do. Upload or sync receipts, and any with no amount will show up here." className={`${button.warning} ${off}`} onClick={onFillMissing} disabled={unsetCount === 0} title="Step through Drive receipts that have no amount"><Icon name="edit" size={15} /> Set missing amounts ({unsetCount})</ExplainButton>}
+							{!readOnly && <ExplainButton label="Group receipts" why="No receipts are shown." what="Clear the filters, or add or sync receipts." className={`${button.outline} ${off}`} onClick={onGroupSelect} disabled={count === 0} title="Select receipts to put in one named group"><Icon name="folder" size={15} /> Group receipts</ExplainButton>}
+							{!readOnly && <ExplainButton label="Select for deletion" why="Only local uploads can be deleted here, and this team has none." what="Upload a receipt, or remove Drive receipts by deleting them in Drive and syncing." className={`${button.dangerSoft} ${off}`} onClick={onSelect} disabled={localCount === 0} title="Select local-upload receipts to delete"><Icon name="check" size={15} /> Select for deletion</ExplainButton>}
 							{!readOnly && <button className={button.primary} type="button" onClick={onAdd}><Icon name="plus" size={15} /> Add receipt</button>}
 						</>
 					)}
