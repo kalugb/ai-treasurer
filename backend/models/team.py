@@ -2,7 +2,7 @@ from pydantic import BaseModel, Field, ConfigDict
 
 
 class Member(BaseModel):
-    name: str
+    name: str = Field(min_length=1, max_length=200)
     role: str
 
 

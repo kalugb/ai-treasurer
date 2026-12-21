@@ -10,7 +10,6 @@ import { useSelectedOrganization } from '../hooks/useSelectedOrganization'
 import { useSnapshotMode } from '../context/snapshotMode'
 import { useToast } from '../context/toast'
 
-const users = ['Alex Morgan', 'Jamie Lee', 'Sam Rivera', 'Priya Shah', 'Taylor Kim']
 const roles = ['Lead', 'Co-Lead', 'Member']
 const field = 'grid gap-2 text-xs font-bold text-ink'
 const input = 'h-10 w-full rounded-lg border border-line bg-paper px-3 text-[13px] text-ink outline-none focus:border-blue focus:shadow-[0_0_0_3px_var(--color-blue-ring)]'
@@ -75,10 +74,7 @@ function MemberRow({ member, index, onChange, onRemove, canRemove }) {
 		<div className="grid grid-cols-[1fr_1fr_auto] items-end gap-2 rounded-lg border border-line bg-paper p-3 max-[560px]:grid-cols-1">
 			<label className={field}>
 				<span>Member {fieldRequired}</span>
-				<select className={input} value={member.name} onChange={(event) => onChange(index, 'name', event.target.value)}>
-					<option value="">Select a user</option>
-					{users.map((user) => <option key={user} value={user}>{user}</option>)}
-				</select>
+				<input className={input} value={member.name} maxLength={200} onChange={(event) => onChange(index, 'name', event.target.value)} placeholder="e.g. Jamie Lee" />
 			</label>
 			<label className={field}>
 				<span>Role {fieldRequired}</span>
@@ -205,7 +201,7 @@ function TeamModal({ team, teams, onClose, onSave, serverError }) {
 		if (!trimmedName) nextErrors.name = 'Team name is required.'
 		if (teams.some((item) => item.id !== team?.id && item.name.toLowerCase() === trimmedName.toLowerCase())) nextErrors.name = 'A team with this name already exists.'
 		if (budget !== '' && budget !== null && Number(budget) < 0) nextErrors.budget = 'Enter a budget of zero or more.'
-		if (members.length && members.some((member) => !member.name || !member.role.trim())) nextErrors.members = 'Choose a user and role for every member.'
+		if (members.length && members.some((member) => !member.name.trim() || !member.role.trim())) nextErrors.members = 'Enter a name and role for every member.'
 		setErrors(nextErrors)
 		if (Object.keys(nextErrors).length) return
 		const nextFolder = googleDriveFolderId.trim()
@@ -220,7 +216,7 @@ function TeamModal({ team, teams, onClose, onSave, serverError }) {
 			setChecking(false)
 			if (count !== 0) { setRemoval({ count }); return }
 		}
-		onSave({ id: team?.id, name: trimmedName, budget: budget === '' ? 0 : Number(budget), googleDriveFolderId: nextFolder, members })
+		onSave({ id: team?.id, name: trimmedName, budget: budget === '' ? 0 : Number(budget), googleDriveFolderId: nextFolder, members: members.map((member) => ({ ...member, name: member.name.trim(), role: member.role.trim() })) })
 	}
 
 	return (
