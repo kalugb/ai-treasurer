@@ -13,7 +13,8 @@ from starlette.responses import StreamingResponse
 
 from models.receipt import DuplicateReviewIn, ReceiptDelete, ReceiptGroup, ReceiptUpdate
 from routers.reimbursement import receipt_key, receipt_links
-from routers.teams import _verify_org_owner
+from routers.teams import _verify_org_access
+from services.org_access import ADMIN, MEMBER, has_permission, role_at_least
 from services.users import current_owner_id, get_current_user
 from services.ai import receipt_scan
 from services.ai import history as ai_history
@@ -44,8 +45,10 @@ def _get_mongo(request: Request):
     return mongo
 
 
-async def _team_ids(request: Request, team_id: str):
-    """Resolve a team to (department_oid, org_oid, google_drive_folder_id)."""
+async def _team_ids(request: Request, team_id: str, need: str = "read"):
+    """Resolve a team to (department_oid, org_oid, google_drive_folder_id) and check the caller may do `need` on it:
+    "read" (receipts.read), "write" (receipts.write) or "admin" (owner/admin only, e.g. Drive sync).
+    A user outside the organization gets the same 404 as a missing team; a member without the permission gets 403."""
     mongo = _get_mongo(request)
     try:
         team_oid = ObjectId(team_id)
@@ -60,9 +63,13 @@ async def _team_ids(request: Request, team_id: str):
     # every route here goes through this lookup, so this is the one place that ties a team to the signed-in owner
     user = request.state.user  # set by get_current_user, a dependency of this whole router
     try:
-        await _verify_org_owner(mongo, org_id if isinstance(org_id, ObjectId) else ObjectId(str(org_id)), user["userKey"])
+        member = await _verify_org_access(mongo, org_id if isinstance(org_id, ObjectId) else ObjectId(str(org_id)), user["userKey"], MEMBER)
     except (HTTPException, InvalidId):
         raise HTTPException(status_code=404, detail="Team not found")  # same answer as a missing team
+    allowed = role_at_least(member.get("role"), ADMIN) if need == "admin" else has_permission(member, f"receipts.{need}", str(team_oid))
+    if not allowed:
+        raise HTTPException(status_code=403, detail="You don't have permission to do this")
+    request.state.member = member
     folder_id = team.get("googleDriveFolderId") or team.get("google_drive_folder_id")
     return team_oid, org_id, folder_id
 
@@ -208,7 +215,7 @@ async def _run_sync(request: Request, team_id: str) -> dict:
     """The only path that reads Google Drive. Reconciles Mongo against the Drive folder:
     insert new files, refresh Drive fields on existing (preserving manual fields),
     hard-delete receipts whose Drive file is gone. Returns {inserted, updated, deleted, total}."""
-    dept_oid, org_id, folder_id = await _team_ids(request, team_id)
+    dept_oid, org_id, folder_id = await _team_ids(request, team_id, "admin")
     if not folder_id:
         raise HTTPException(status_code=400, detail="Team has no Google Drive folder configured")
 
@@ -310,7 +317,7 @@ async def sync_team_receipts_stream(team_id: str, request: Request):
     """SSE variant: runs the sync and streams `started` then `done`/`error`.
     POST only (it writes), so opening the URL in a browser can't trigger a sync.
     The whole job runs inside this request; closing the connection stops it."""
-    await _team_ids(request, team_id)  # sign-in and ownership are checked before the stream opens (a 401 can't be an SSE frame)
+    await _team_ids(request, team_id, "admin")  # sign-in and ownership are checked before the stream opens (a 401 can't be an SSE frame)
 
     async def event_source():
         yield _sse("started", {"teamId": team_id})
@@ -333,7 +340,7 @@ async def sync_team_receipts_stream(team_id: str, request: Request):
 async def update_team_receipt(team_id: str, file_id: str, payload: ReceiptUpdate, request: Request, historyId: str | None = None, ownerId: str = Depends(current_owner_id)):
     """Persist user-editable fields (amount, description, label) on a receipt.
     historyId + ownerId (sent by the bulk AI run) record in the AI history that the AI saved these fields."""
-    dept_oid, org_id, _folder_id = await _team_ids(request, team_id)
+    dept_oid, org_id, _folder_id = await _team_ids(request, team_id, "write")
     mongo = _get_mongo(request)
 
     fields = payload.model_dump(exclude_none=True)
@@ -365,7 +372,7 @@ async def update_team_receipt(team_id: str, file_id: str, payload: ReceiptUpdate
 async def group_team_receipts(team_id: str, payload: ReceiptGroup, request: Request):
     """Put receipts of this team in a named group, or ungroup them (blank name). Marked `manual`, so a Drive
     sync never moves them again. A name that matches an existing group (case-insensitive) joins that group."""
-    dept_oid, _org_id, _folder_id = await _team_ids(request, team_id)
+    dept_oid, _org_id, _folder_id = await _team_ids(request, team_id, "write")
     mongo = _get_mongo(request)
     name = (payload.name or "").strip() or None
 
@@ -392,7 +399,7 @@ async def review_duplicate(team_id: str, file_id: str, payload: DuplicateReviewI
     """Record a human decision on a receipt that is a later copy of another: `dismissed` (not a duplicate) or
     `confirmed` (a real duplicate: left out of totals and the reimbursement picker); `clear` forgets the decision.
     The duplicate state itself is derived, so this only stores the decision (tied to the file hash it was made on)."""
-    dept_oid, org_id, _folder_id = await _team_ids(request, team_id)
+    dept_oid, org_id, _folder_id = await _team_ids(request, team_id, "write")
     mongo = _get_mongo(request)
     doc = await _find_receipt(request, dept_oid, file_id)
     if doc is None:
@@ -414,7 +421,7 @@ async def review_duplicate(team_id: str, file_id: str, payload: DuplicateReviewI
 @router.post("/teams/{team_id}/receipts/delete")
 async def delete_team_receipts(team_id: str, payload: ReceiptDelete, request: Request):
     """Delete one or more LOCAL-UPLOAD receipts (Mongo doc + Supabase file). Drive receipts are rejected."""
-    dept_oid, _org_id, _folder_id = await _team_ids(request, team_id)
+    dept_oid, _org_id, _folder_id = await _team_ids(request, team_id, "write")
     mongo = _get_mongo(request)
     cache = request.app.state.cache
 
@@ -477,7 +484,7 @@ async def _reject_duplicate(request: Request, org_id, file_hash: str) -> None:
 @router.post("/teams/{team_id}/receipts/duplicate-check")
 async def check_duplicate_receipt(team_id: str, request: Request, file: UploadFile = File(...)):
     """Pre-check for the upload form: hashes the file in memory and reports a match. Stores nothing."""
-    _dept_oid, org_id, _folder_id = await _team_ids(request, team_id)
+    _dept_oid, org_id, _folder_id = await _team_ids(request, team_id, "write")
     await _reject_duplicate(request, org_id, duplicates.content_hash(await file.read()))
     return {"duplicate": False}
 
@@ -492,7 +499,7 @@ async def upload_team_receipt(
     description: str | None = Form(None),
 ):
     """Upload a local receipt: store the file in Supabase, metadata in Mongo (createdFrom=local_upload)."""
-    dept_oid, org_id, _folder_id = await _team_ids(request, team_id)
+    dept_oid, org_id, _folder_id = await _team_ids(request, team_id, "write")
     mongo = _get_mongo(request)
 
     content_type = file.content_type or "application/octet-stream"
@@ -599,7 +606,7 @@ async def scan_team_receipt(team_id: str, file_id: str, request: Request, ownerI
     llm = request.app.state.llm_inference
     if llm is None:
         raise HTTPException(status_code=503, detail="LLM inference not available")
-    dept_oid, org_id, _folder_id = await _team_ids(request, team_id)
+    dept_oid, org_id, _folder_id = await _team_ids(request, team_id, "write")
     doc = await _find_receipt(request, dept_oid, file_id)
     if doc is None:
         raise HTTPException(status_code=404, detail="Receipt not found")

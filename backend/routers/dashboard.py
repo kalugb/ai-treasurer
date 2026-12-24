@@ -4,7 +4,8 @@ from services.users import current_owner_id
 from routers.cashin import build_cashflow
 from routers.google_drive import _to_out
 from routers.reimbursement import receipt_key, receipt_links
-from routers.teams import CASHFLOW_COLLECTION, COLLECTION_NAME as TEAMS, RECEIPTS_COLLECTION, TYPE_CASH_IN, TYPE_REIMBURSEMENT, _parse_id, _verify_org_owner, get_mongo
+from routers.teams import CASHFLOW_COLLECTION, COLLECTION_NAME as TEAMS, RECEIPTS_COLLECTION, TYPE_CASH_IN, TYPE_REIMBURSEMENT, _parse_id, _verify_org_access, get_mongo
+from services.org_access import MEMBER, allowed_team_ids, has_permission
 from services import duplicates
 from services.mongodb import mongodb_ops
 
@@ -90,13 +91,17 @@ async def get_dashboard(orgId: str, ownerId: str = Depends(current_owner_id), mo
     if mongo is None:
         raise HTTPException(status_code=503, detail="Database not available")
     org_oid = _parse_id(orgId, "orgId")
-    await _verify_org_owner(mongo, org_oid, ownerId)
+    member = await _verify_org_access(mongo, org_oid, ownerId, MEMBER)
 
     # shortcut: reads the whole org in Python, switch to an aggregation when receipts grow large
     teams = await mongodb_ops.read(mongo, collection_name=TEAMS, query={"orgId": {"$in": [org_oid, orgId]}}, read_many=True) or []
     docs = await mongodb_ops.read(mongo, collection_name=RECEIPTS_COLLECTION, query={"orgID": org_oid}, read_many=True) or []
     records = await mongodb_ops.read(mongo, collection_name=CASHFLOW_COLLECTION, query={"orgId": org_oid}, read_many=True) or []
 
+    # a plain member sees only the teams they may open, and the receipts they may read (owner/admin: everything)
+    allowed = allowed_team_ids(member, [str(t["_id"]) for t in teams])
+    teams = [t for t in teams if str(t["_id"]) in allowed]
+    docs = [d for d in docs if str(d.get("departmentID", "")) in allowed and has_permission(member, "receipts.read", str(d.get("departmentID", "")))]
     dupes = duplicates.annotate(mongo, org_oid, docs)
     links = await receipt_links(mongo, [receipt_key(d) for d in docs])
     receipts = [{**_to_out(str(d.get("departmentID", "")), d), "id": str(d["_id"]), "key": receipt_key(d), "teamId": str(d.get("departmentID", ""))} for d in docs]

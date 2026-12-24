@@ -172,6 +172,7 @@ def public(doc: dict) -> dict:
         "googleDrive": drive_status(doc),
         "createdAt": doc.get("createdAt"),
         "updatedAt": doc.get("updatedAt"),
+        "activeOrgId": doc.get("activeOrgId"),
     }
 
 

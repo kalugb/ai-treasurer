@@ -38,14 +38,15 @@ def user_oid(owner_id: str) -> ObjectId:
 
 async def authorize(request: Request, org_id: str, owner_id: str) -> tuple[ObjectId, ObjectId]:
     """Fail closed: ownerId is mandatory and must own the org. A non-owner gets the same 404 as a missing org."""
-    from routers.teams import _parse_id, _verify_org_owner  # lazy: routers import this module
+    from routers.teams import _parse_id, _verify_org_access  # lazy: routers import this module
+    from services.org_access import MEMBER
 
     mongo = request.app.state.mongo
     if mongo is None or request.app.state.history_mongo is None:
         raise HTTPException(status_code=503, detail="Database not available")
     org_oid = _parse_id(org_id, "orgId")
     try:
-        await _verify_org_owner(mongo, org_oid, owner_id)
+        await _verify_org_access(mongo, org_oid, owner_id, MEMBER)
     except HTTPException as exc:
         raise HTTPException(status_code=404, detail="Organization not found") if exc.status_code == 403 else exc
     return org_oid, user_oid(owner_id)

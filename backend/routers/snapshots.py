@@ -13,7 +13,8 @@ from models.snapshot import SnapshotCreate
 from routers.cashin import _to_out as _cashin_out, image_response
 from routers.google_drive import _find_receipt, _to_out as _receipt_out, serve_receipt_thumbnail
 from routers.reimbursement import _to_out as _record_out
-from routers.teams import CASHFLOW_COLLECTION, NO_TRANSACTIONS, TYPE_CASH_IN, TYPE_REIMBURSEMENT, _parse_id, _verify_org_owner
+from routers.teams import CASHFLOW_COLLECTION, NO_TRANSACTIONS, TYPE_CASH_IN, TYPE_REIMBURSEMENT, _parse_id, _verify_org_access
+from services.org_access import ADMIN
 from services import duplicates
 
 router = APIRouter(prefix="/api/snapshots")
@@ -53,14 +54,14 @@ async def _authorize(request: Request, org_id: str, owner_id: str) -> tuple[Obje
         raise HTTPException(status_code=503, detail="Database not available")
     org_oid = _parse_id(org_id, "orgId")
     try:
-        await _verify_org_owner(mongo, org_oid, owner_id)
+        await _verify_org_access(mongo, org_oid, owner_id, ADMIN)
     except HTTPException as exc:
         raise HTTPException(status_code=404, detail="Organization not found") if exc.status_code == 403 else exc
     return org_oid, _user_oid(owner_id)
 
 
 def _scope(snapshot_id: str, org_oid: ObjectId, user_oid: ObjectId) -> dict:
-    return {"_id": _parse_id(snapshot_id, "snapshot id"), "orgId": org_oid, "userId": user_oid}
+    return {"_id": _parse_id(snapshot_id, "snapshot id"), "orgId": org_oid}
 
 
 def _summary(doc: dict) -> dict:
@@ -220,11 +221,11 @@ async def _cache_drop(request: Request, *keys: str):
 
 
 def _list_key(request: Request, org_oid: ObjectId, user_oid: ObjectId) -> str:
-    return request.app.state.cache.key_builder(f"{org_oid}:{user_oid}", "snapshots")
+    return request.app.state.cache.key_builder(f"{org_oid}", "snapshots")
 
 
 def _detail_key(request: Request, snapshot_id: ObjectId, org_oid: ObjectId, user_oid: ObjectId) -> str:
-    return request.app.state.cache.key_builder(f"{snapshot_id}:{org_oid}:{user_oid}", "snapshot")
+    return request.app.state.cache.key_builder(f"{snapshot_id}:{org_oid}", "snapshot")
 
 
 @router.post("", status_code=201)
@@ -233,7 +234,7 @@ async def create_snapshot(payload: SnapshotCreate, request: Request, ownerId: st
     history = _history(request)
     mongo = request.app.state.mongo
 
-    if history[COLLECTION].count_documents({"orgId": org_oid, "userId": user_oid}) >= MAX_PER_ORG:
+    if history[COLLECTION].count_documents({"orgId": org_oid}) >= MAX_PER_ORG:
         raise HTTPException(status_code=409, detail=f"Snapshot limit reached ({MAX_PER_ORG}). Delete an old one first.")
 
     def take():  # snapshot-isolated: anything committed after the transaction starts is invisible to it
@@ -266,7 +267,7 @@ async def list_snapshots(request: Request, orgId: str, ownerId: str = Depends(cu
     cached = await _cache_get(request, key)
     if cached is not None:
         return cached
-    docs = history[COLLECTION].find({"orgId": org_oid, "userId": user_oid}, SUMMARY_FIELDS).sort("snapshotTime", DESCENDING)
+    docs = history[COLLECTION].find({"orgId": org_oid}, SUMMARY_FIELDS).sort("snapshotTime", DESCENDING)
     result = [_summary(d) for d in docs]
     await _cache_set(request, key, result)
     return result

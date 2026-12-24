@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useOrgAccess } from '../hooks/useOrgAccess'
 import Icon from '../components/Icon'
 import { teamsAPI } from '../api/teams'
 import { reimbursementAPI } from '../api/reimbursement'
@@ -16,7 +17,9 @@ const EMPTY = { records: [], totals: { reimbursed: 0, notReimbursed: 0, reimburs
 
 export default function Reimbursement({ organization }) {
 	const { push } = useToast()
-	const { readOnly } = useSnapshotMode()
+	const { readOnly: snapshotReadOnly } = useSnapshotMode()
+	const access = useOrgAccess()
+	const readOnly = snapshotReadOnly || !access.isAdmin // members can read cash flow, owner/admin change it
 	const [data, setData] = useState(EMPTY)
 	const [version, setVersion] = useState(0)
 	const [editing, setEditing] = useState(() => (!readOnly && sessionStorage.getItem('autoAddReimbursement') === '1' ? {} : null)) // null = closed, {} = add, record = edit; the flag is set by the Cash flow summary's empty state

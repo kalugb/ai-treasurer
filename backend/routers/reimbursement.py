@@ -6,7 +6,8 @@ from services.users import current_owner_id
 from pymongo.errors import DuplicateKeyError
 
 from models.reimbursement import ReimbursementCreate, ReimbursementDelete, ReimbursementUpdate
-from routers.teams import CASHFLOW_COLLECTION, TYPE_REIMBURSEMENT, _parse_id, _verify_org_owner, get_mongo
+from routers.teams import CASHFLOW_COLLECTION, TYPE_REIMBURSEMENT, _parse_id, _verify_org_access, get_mongo
+from services.org_access import ADMIN, MEMBER
 from services import duplicates
 from services.mongodb import mongodb_ops
 
@@ -160,7 +161,7 @@ def _require_db(mongo):
 async def list_reimbursements(orgId: str, ownerId: str = Depends(current_owner_id), mongo=Depends(get_mongo)):
     _require_db(mongo)
     org_oid = _parse_id(orgId, "orgId")
-    await _verify_org_owner(mongo, org_oid, ownerId)
+    await _verify_org_access(mongo, org_oid, ownerId, MEMBER)
     # shortcut: returns and sums the whole org list in Python, switch to a $group aggregation + pagination when records grow large
     docs = await mongodb_ops.read(mongo, collection_name=COLLECTION_NAME, query={"orgId": org_oid, "type": TYPE_REIMBURSEMENT}, read_many=True)
     docs = sorted(docs or [], key=lambda d: d.get("datetime") or datetime.min.replace(tzinfo=timezone.utc), reverse=True)
@@ -173,7 +174,7 @@ async def list_reimbursements(orgId: str, ownerId: str = Depends(current_owner_i
 async def create_reimbursement(payload: ReimbursementCreate, ownerId: str = Depends(current_owner_id), mongo=Depends(get_mongo)):
     _require_db(mongo)
     org_oid = _parse_id(payload.orgId, "orgId")
-    await _verify_org_owner(mongo, org_oid, ownerId)
+    await _verify_org_access(mongo, org_oid, ownerId, ADMIN)
     doc = {
         "type": TYPE_REIMBURSEMENT,
         "name": payload.name.strip(),
@@ -212,7 +213,7 @@ async def update_reimbursement(record_id: str, payload: ReimbursementUpdate, own
     if existing is None:
         raise HTTPException(status_code=404, detail="Reimbursement not found")
     org_oid = existing["orgId"]
-    await _verify_org_owner(mongo, org_oid, ownerId)
+    await _verify_org_access(mongo, org_oid, ownerId, ADMIN)
 
     sent = payload.model_dump(exclude_unset=True)
     set_fields: dict = {}
@@ -280,7 +281,7 @@ async def update_reimbursement(record_id: str, payload: ReimbursementUpdate, own
 async def delete_reimbursements(payload: ReimbursementDelete, ownerId: str = Depends(current_owner_id), mongo=Depends(get_mongo)):
     _require_db(mongo)
     org_oid = _parse_id(payload.orgId, "orgId")
-    await _verify_org_owner(mongo, org_oid, ownerId)
+    await _verify_org_access(mongo, org_oid, ownerId, ADMIN)
     ids = [_parse_id(i, "reimbursement id") for i in payload.ids]
     # orgId in the filter: ids from another org are never deleted; type: a cash in record is never deleted here
     deleted = await mongodb_ops.delete(mongo, collection_name=COLLECTION_NAME, query={"_id": {"$in": ids}, "orgId": org_oid, "type": TYPE_REIMBURSEMENT}, delete_many=True)

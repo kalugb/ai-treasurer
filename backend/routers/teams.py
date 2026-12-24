@@ -11,6 +11,7 @@ from services.mongodb import mongodb_ops
 from services.redis.cache import CacheStore
 from services.supabase import supabase_ops
 from models.team import CreateTeamRequest, UpdateTeamRequest
+from services.org_access import MEMBER, MEMBERS_COLLECTION, OWNER, allowed_team_ids, can_set_drive_folder, has_permission, role_at_least
 from services.users import current_owner_id
 
 router = APIRouter(prefix="/api")
@@ -50,16 +51,23 @@ def _to_out(doc: dict) -> dict:
         "googleDriveFolderId": doc.get("googleDriveFolderId") or doc.get("google_drive_folder_id") or None,
     }
 
-async def _verify_org_owner(mongo, org_id: ObjectId, owner_id: str | None):
-    # fail closed: the owner comes from the session (services.users.current_owner_id), never from the client
-    if not owner_id:
+async def _verify_org_access(mongo, org_id: ObjectId, user_id: str | None, minimum: str) -> dict:
+    """The caller must belong to the organization with at least role `minimum` (member < admin < owner).
+    Returns their membership {role, permissions}. Fail closed: the user comes from the session
+    (services.users.current_owner_id), never from the client, and a client-sent orgId only works if it is a membership."""
+    if not user_id:
         raise HTTPException(status_code=403, detail="Not authorized for this organization")
     org = await mongodb_ops.read(mongo, collection_name=ORG_COLLECTION, query={"_id": org_id})
     if org is None:
         raise HTTPException(status_code=404, detail="Organization not found")
-    org_owner = org.get("ownerId", org.get("owner_id", org.get("ownerID")))
-    if org_owner != owner_id:
+    member = await mongodb_ops.read(mongo, collection_name=MEMBERS_COLLECTION, query={"orgId": org_id, "userId": user_id})
+    if member is None and not await mongodb_ops.read(mongo, collection_name=MEMBERS_COLLECTION, query={"orgId": org_id, "role": OWNER}):
+        # an organization that predates memberships (migration has not reached it): its stored owner is the owner
+        if org.get("ownerId", org.get("owner_id", org.get("ownerID"))) == user_id:
+            member = {"orgId": org_id, "userId": user_id, "role": OWNER, "permissions": {}}
+    if member is None or not role_at_least(member.get("role"), minimum):
         raise HTTPException(status_code=403, detail="Not authorized for this organization")
+    return member
 
 @router.get("/teams")
 async def get_teams(orgId: str | None = None, ownerId: str = Depends(current_owner_id), mongo=Depends(get_mongo), cache: CacheStore = Depends(get_cache_redis)):
@@ -68,25 +76,40 @@ async def get_teams(orgId: str | None = None, ownerId: str = Depends(current_own
     if not orgId:
         return []
     org_oid = _parse_id(orgId, "orgId")
-    await _verify_org_owner(mongo, org_oid, ownerId)
+    member = await _verify_org_access(mongo, org_oid, ownerId, MEMBER)
     cache_key = cache.key_builder(str(org_oid), CACHE_KEY_NAME)
     cached = await cache.get(cache_key)
     if cached is not None:
-        return cached
+        return _visible_teams(cached, member)
     docs = await mongodb_ops.read(mongo, collection_name=COLLECTION_NAME, query={"orgId": org_oid}, read_many=True)
     # also support legacy string orgId
     if not docs:
         docs = await mongodb_ops.read(mongo, collection_name=COLLECTION_NAME, query={"orgId": orgId}, read_many=True)
     result = [_to_out(d) for d in (docs or [])]
-    await cache.set(cache_key, result)
-    return result
+    await cache.set(cache_key, result)  # the cache holds every team; each caller sees only the teams they may access
+    return _visible_teams(result, member)
+
+def _visible_teams(teams: list[dict], member: dict) -> list[dict]:
+    allowed = allowed_team_ids(member, [t["id"] for t in teams])
+    return [t for t in teams if t["id"] in allowed]
+
+def _require_team_permission(member: dict, key: str, team_id: str | None = None):
+    if not has_permission(member, key, team_id):
+        raise HTTPException(status_code=403, detail="You don't have permission to do this")
+
+def _require_folder_owner(member: dict, new_folder_id: str | None, current_folder_id: str | None = None):
+    """Only the organization owner can set or change a team's Google Drive folder (Drive is the owner's connection)."""
+    if new_folder_id and new_folder_id != current_folder_id and not can_set_drive_folder(member.get("role")):
+        raise HTTPException(status_code=403, detail="Only the organization owner can set a team's Google Drive folder")
 
 @router.post("/teams", status_code=201)
 async def create_team(payload: CreateTeamRequest, ownerId: str = Depends(current_owner_id), mongo=Depends(get_mongo), cache: CacheStore = Depends(get_cache_redis)):
     if mongo is None:
         raise HTTPException(status_code=503, detail="Database not available")
     org_oid = _parse_id(payload.org_id, "orgId")
-    await _verify_org_owner(mongo, org_oid, ownerId)  # the payload's owner id is ignored
+    member = await _verify_org_access(mongo, org_oid, ownerId, MEMBER)  # the payload's owner id is ignored
+    _require_team_permission(member, "teams.write")
+    _require_folder_owner(member, payload.google_drive_folder_id)
     name = payload.team_name.strip()
     if not name:
         raise HTTPException(status_code=400, detail="Team name cannot be empty")
@@ -135,8 +158,9 @@ async def update_team(team_id: str, payload: UpdateTeamRequest, orgId: str | Non
     # if caller passes orgId, ensure matches
     if orgId and str(_parse_id(orgId, "orgId")) != team_org_str and orgId != team_org_str:
         raise HTTPException(status_code=403, detail="Team does not belong to this organization")
-    # verify owner
-    await _verify_org_owner(mongo, team_org_id if isinstance(team_org_id, ObjectId) else _parse_id(team_org_str, "orgId"), ownerId)
+    member = await _verify_org_access(mongo, team_org_id if isinstance(team_org_id, ObjectId) else _parse_id(team_org_str, "orgId"), ownerId, MEMBER)
+    _require_team_permission(member, "teams.write", team_id)
+    _require_folder_owner(member, payload.google_drive_folder_id, existing.get("googleDriveFolderId"))
     update_data: dict = {}
     if payload.team_name is not None:
         new_name = payload.team_name.strip()
@@ -174,7 +198,8 @@ async def _team_for_delete(mongo, team_id: str, orgId: str | None, ownerId: str 
     team_org_str = str(team_org_id) if isinstance(team_org_id, ObjectId) else str(team_org_id)
     if orgId and str(_parse_id(orgId, "orgId")) != team_org_str and orgId != team_org_str:
         raise HTTPException(status_code=403, detail="Team does not belong to this organization")
-    await _verify_org_owner(mongo, team_org_id if isinstance(team_org_id, ObjectId) else _parse_id(team_org_str, "orgId"), ownerId)
+    member = await _verify_org_access(mongo, team_org_id if isinstance(team_org_id, ObjectId) else _parse_id(team_org_str, "orgId"), ownerId, MEMBER)
+    _require_team_permission(member, "teams.write", team_id)
     return team_oid, team_org_str
 
 

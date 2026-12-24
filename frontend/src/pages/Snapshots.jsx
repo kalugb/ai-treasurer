@@ -7,6 +7,7 @@ import { snapshotsAPI, errorDetail } from '../api/snapshots'
 import { useSelectedOrganization } from '../hooks/useSelectedOrganization'
 import { useToast } from '../context/toast'
 import { useSnapshotMode } from '../context/snapshotMode'
+import { useOrgAccess } from '../hooks/useOrgAccess'
 
 const money = (n) => `RM${(n ?? 0).toFixed(2)}`
 const when = (iso) => (iso ? new Date(iso).toLocaleString() : '')
@@ -15,7 +16,9 @@ const rowBtn = 'rounded-md border border-line bg-transparent px-1.75 py-1.25 tex
 export default function Snapshots({ goTo, onView }) {
 	const organization = useSelectedOrganization()
 	const { push } = useToast()
-	const { readOnly, snapshot: viewing } = useSnapshotMode()
+	const { readOnly: snapshotReadOnly, snapshot: viewing } = useSnapshotMode()
+	const access = useOrgAccess()
+	const readOnly = snapshotReadOnly || !access.isAdmin // snapshots are for the owner and admins
 	const [opening, setOpening] = useState(null)
 	const view = async (id) => {
 		setOpening(id)

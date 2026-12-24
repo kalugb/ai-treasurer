@@ -2,7 +2,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from routers import dashboard, teams, organization, google_connect, google_drive, agent, reimbursement, snapshots, cashin, ai_history, users, auth as auth_router
+from routers import dashboard, teams, organization, google_connect, google_drive, agent, reimbursement, snapshots, cashin, ai_history, users, org_members, auth as auth_router
 from lifespan import lifespan
 from services import auth
 
@@ -40,3 +40,4 @@ app.include_router(snapshots.router)
 app.include_router(cashin.router)
 app.include_router(ai_history.router)
 app.include_router(users.router)
+app.include_router(org_members.router)

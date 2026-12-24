@@ -10,7 +10,8 @@ from services.users import current_owner_id
 from starlette.concurrency import run_in_threadpool
 
 from models.cashin import CashInDelete
-from routers.teams import CASHFLOW_COLLECTION, TYPE_CASH_IN, TYPE_REIMBURSEMENT, _parse_id, _verify_org_owner, get_mongo
+from routers.teams import CASHFLOW_COLLECTION, TYPE_CASH_IN, TYPE_REIMBURSEMENT, _parse_id, _verify_org_access, get_mongo
+from services.org_access import ADMIN, MEMBER
 from services.mongodb import mongodb_ops
 from services.supabase import supabase_ops
 
@@ -132,7 +133,7 @@ def build_cashflow(cashins: list[dict], reimbursements: list[dict], limit: int, 
 async def list_cashins(orgId: str, ownerId: str = Depends(current_owner_id), mongo=Depends(get_mongo)):
     _require_db(mongo)
     org_oid = _parse_id(orgId, "orgId")
-    await _verify_org_owner(mongo, org_oid, ownerId)
+    await _verify_org_access(mongo, org_oid, ownerId, MEMBER)
     docs = await mongodb_ops.read(mongo, collection_name=COLLECTION_NAME, query={"orgId": org_oid, "type": TYPE}, read_many=True)
     docs = sorted(docs or [], key=lambda d: (_utc(d.get("datetime")), str(d["_id"])), reverse=True)
     records = [_to_out(d) for d in docs]
@@ -149,7 +150,7 @@ async def get_cashflow(
 ):
     _require_db(mongo)
     org_oid = _parse_id(orgId, "orgId")
-    await _verify_org_owner(mongo, org_oid, ownerId)
+    await _verify_org_access(mongo, org_oid, ownerId, MEMBER)
     # one collection holds both kinds; split by type
     docs = await mongodb_ops.read(mongo, collection_name=COLLECTION_NAME, query={"orgId": org_oid, "type": {"$in": [TYPE, REIMBURSEMENT]}}, read_many=True) or []
     cashins = [d for d in docs if d.get("type") == TYPE]
@@ -170,7 +171,7 @@ async def create_cashin(
 ):
     _require_db(mongo)
     org_oid = _parse_id(orgId, "orgId")
-    await _verify_org_owner(mongo, org_oid, ownerId)
+    await _verify_org_access(mongo, org_oid, ownerId, ADMIN)
     name, source = name.strip(), source.strip()
     if not name or not source:
         raise HTTPException(status_code=422, detail="name and source cannot be empty")
@@ -214,7 +215,7 @@ async def update_cashin(
     if existing is None:
         raise HTTPException(status_code=404, detail="Cash in record not found")
     org_oid = existing["orgId"]
-    await _verify_org_owner(mongo, org_oid, ownerId)
+    await _verify_org_access(mongo, org_oid, ownerId, ADMIN)
 
     set_fields: dict = {}
     if name is not None:
@@ -255,7 +256,7 @@ async def update_cashin(
 async def delete_cashins(payload: CashInDelete, ownerId: str = Depends(current_owner_id), mongo=Depends(get_mongo)):
     _require_db(mongo)
     org_oid = _parse_id(payload.orgId, "orgId")
-    await _verify_org_owner(mongo, org_oid, ownerId)
+    await _verify_org_access(mongo, org_oid, ownerId, ADMIN)
     ids = [_parse_id(i, "cash in id") for i in payload.ids]
     # orgId in the filter: ids from another org are never deleted
     query = {"_id": {"$in": ids}, "orgId": org_oid, "type": TYPE}  # type: a reimbursement record is never deleted here
@@ -273,7 +274,7 @@ async def get_cashin_image(record_id: str, ownerId: str = Depends(current_owner_
     doc = await mongodb_ops.read(mongo, collection_name=COLLECTION_NAME, query={"_id": _parse_id(record_id, "cash in id"), "type": TYPE})
     if doc is None:
         raise HTTPException(status_code=404, detail="Cash in record not found")
-    await _verify_org_owner(mongo, doc["orgId"], ownerId)
+    await _verify_org_access(mongo, doc["orgId"], ownerId, MEMBER)
     meta = doc.get("imageMetadata") or {}
     if not meta.get("storagePath"):
         raise HTTPException(status_code=404, detail="This record has no proof image")

@@ -11,6 +11,7 @@ from fastapi.responses import Response, StreamingResponse
 from starlette.concurrency import run_in_threadpool
 
 from services.mongodb import mongodb_ops
+from services.org_access import MEMBERS_COLLECTION
 from services.users import current_owner_id, get_current_user
 from services.supabase import supabase_ops
 from services.ai import attachments as attachments_svc
@@ -332,8 +333,17 @@ async def download_file(file_id: str, userId: str = Depends(current_owner_id), a
     })
 
 
+async def _visible(request: Request, user_key: str, docs: list[dict]) -> list[dict]:
+    """A user's chats stay theirs, but the ones made inside an organization are hidden once they are no longer a member of it."""
+    mongo = request.app.state.mongo
+    if mongo is None or not any(d.get("orgId") for d in docs):
+        return docs
+    member_of = {str(m["orgId"]) for m in await mongodb_ops.read(mongo, collection_name=MEMBERS_COLLECTION, query={"userId": user_key}, read_many=True) or []}
+    return [d for d in docs if not d.get("orgId") or d["orgId"] in member_of]
+
+
 @router.get("/conversations")
-async def list_conversations(userId: str = Depends(current_owner_id), ai_mongo=Depends(get_ai_mongo)):
+async def list_conversations(request: Request, userId: str = Depends(current_owner_id), ai_mongo=Depends(get_ai_mongo)):
     if ai_mongo is None:
         raise HTTPException(status_code=503, detail="AI database not available")
     user_oid = _user_oid(userId)
@@ -341,6 +351,7 @@ async def list_conversations(userId: str = Depends(current_owner_id), ai_mongo=D
         ai_mongo, collection_name=COLLECTION_NAME,
         query={"userId": user_oid}, read_many=True,
     )
+    docs = await _visible(request, userId, docs or [])
     # Group by conversation; keep the latest turn per conversation for preview + status.
     latest: dict[str, dict] = {}
     for d in docs or []:
@@ -362,7 +373,7 @@ async def list_conversations(userId: str = Depends(current_owner_id), ai_mongo=D
 
 
 @router.get("/conversations/{conversation_id}/messages")
-async def get_messages(conversation_id: str, userId: str = Depends(current_owner_id), ai_mongo=Depends(get_ai_mongo)):
+async def get_messages(conversation_id: str, request: Request, userId: str = Depends(current_owner_id), ai_mongo=Depends(get_ai_mongo)):
     if ai_mongo is None:
         raise HTTPException(status_code=503, detail="AI database not available")
     conversation_oid = _parse_oid(conversation_id, "conversationId")
@@ -371,7 +382,7 @@ async def get_messages(conversation_id: str, userId: str = Depends(current_owner
         ai_mongo, collection_name=COLLECTION_NAME,
         query={"conversationId": conversation_oid, "userId": user_oid}, read_many=True,
     )
-    docs = sorted(docs or [], key=lambda d: d.get("time") or datetime.min)
+    docs = sorted(await _visible(request, userId, docs or []), key=lambda d: d.get("time") or datetime.min)
     return [_to_memory_out(d) for d in docs]
 
 

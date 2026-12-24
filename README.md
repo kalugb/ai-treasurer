@@ -8,7 +8,7 @@ A treasurer's workspace for clubs and societies. It tracks team budgets, receipt
 
 - **Accounts**: sign up with a username, email and password (a 6-digit code emailed to you confirms the address; **Forgot password?** emails a code to reset it); sign in with your username or email, or with Google. Tick **Remember me** to stay signed in after closing the browser (up to 60 days). Everything you see belongs to your account.
 - **Overview**: total budget, spent and remaining across teams, cash balance, what needs attention (receipts with no amount, duplicates to review, receipts not reimbursed), per-team budget bars, recent receipts and cash flow, and rule-based notes such as "Games is over budget by RM348.91".
-- **Organizations and teams**: each organization has teams, each with a budget, members and an optional Google Drive folder.
+- **Organizations and teams**: each organization has teams, each with a budget, members and an optional Google Drive folder. An organization has one owner, admins and members. People join with a 12-character invite code (valid 24 hours) and the owner or an admin approves the request. Members only get what they are granted: which teams they can open (and so which receipts they can see), and whether they can edit teams or receipts. Every role and permission change is written to an audit log.
 - **Receipts management**:
   - Sync a team's Google Drive folder (metadata only; files stay on Drive), or upload images, PDFs or Excel files (stored in Supabase).
   - Edit amount, label and notes; zoomable previews (PDFs render page 1).
@@ -74,6 +74,7 @@ Create `backend/.env` (never commit it):
 | `FRONTEND_URL` | The address people open the app at (default `http://localhost:5173`; Docker `http://localhost:8080`; your `https://` domain when deployed). Sign-in redirects and the cross-site request check use it |
 | `COOKIE_SECURE` | `true` when the app is served over HTTPS (deployed). Default `false` for local http |
 | `ALLOWED_ORIGINS` | Optional, comma-separated extra origins allowed to make requests |
+| `INVITE_CODE_TTL_HOURS` / `JOIN_COOLDOWN_HOURS` | Optional, default `24` each: how long an invite code works, and how long a declined person waits before asking again |
 | `CLAIM_LEGACY_USER` | Default `true`: the first account to sign in takes over the data made before accounts existed. Set `false` on a fresh deployment |
 | `TOKEN_ENCRYPTION_KEY` | Needed for Google Drive. Fernet key that encrypts stored Google tokens (see One-time setup) |
 | `GOOGLE_OAUTH_REDIRECT_URI` | Optional (Google Drive connect). Default `http://localhost:8000/api/connect/google/callback`; change when deploying |
@@ -114,7 +115,6 @@ Serves the app through nginx on `http://localhost:8080`; nginx forwards `/api/` 
 ```bash
 cd frontend && bun run lint && bun run build
 cd backend && uv run python -c "import main"
-cd backend && uv run python tests/test_auth.py   # sign-in, sessions and ownership (fake Supabase, throwaway local MongoDB database)
 ```
 
 Some backend modules carry their own assert self-checks, e.g. `PYTHONPATH=. uv run python routers/dashboard.py`.
@@ -131,7 +131,6 @@ backend/
   routers/                  one file per API area (teams, google_drive, cashin, reimbursement, snapshots, agent, dashboard, ...)
   models/                   Pydantic request/response models
   services/                 mongodb, redis, supabase, google, duplicates, auth, ai (inference, tools, skills, embeddings)
-  tests/                    self-checks (test_auth.py)
 scripts/trivy-scan.sh       Trivy security scan (see Checks)
 frontend/src/
   pages/                    one file per page
@@ -141,6 +140,8 @@ frontend/src/
 ```
 
 ## Known limits
+
+- Google Drive always uses the organization owner's connection. Only the owner can set a team's Drive folder, and after an ownership transfer the new owner must connect their own Google account.
 
 - Usernames and emails cannot be changed after sign-up. Accounts that never verify their email are kept (no cleanup). Mail goes through Brevo; a From address on a free provider (e.g. Gmail) may land in spam, use a domain you own for production.
 - Failed sign-ins are limited to 5 per 15 minutes per address and username, counted in the backend's memory (reset on restart, separate per worker).

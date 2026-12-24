@@ -18,6 +18,7 @@ import { useToast } from '../context/toast'
 import { useSnapshotMode } from '../context/snapshotMode'
 import { useGoogleIntegration } from '../hooks/useGoogleIntegration'
 import { syncHelp } from '../components/explain'
+import { useOrgAccess } from '../hooks/useOrgAccess'
 import { useBulkScan } from '../context/bulkScan'
 import Modal from '../components/Modal'
 
@@ -125,7 +126,9 @@ export default function Folders({ goTo }) {
 	const [driveReceipts, setDriveReceipts] = useState([])
 	const [refreshing, setRefreshing] = useState(false)
 	const { push } = useToast()
-	const { readOnly } = useSnapshotMode()
+	const { readOnly: snapshotReadOnly } = useSnapshotMode()
+	const access = useOrgAccess()
+	const readOnly = snapshotReadOnly || !access.canWriteReceipts // the server refuses the rest anyway
 	const drive = useGoogleIntegration() // this user owns the organization, so this is the connection its Drive receipts use
 	const bulk = useBulkScan()
 	const handledBulkRef = useRef(0)
@@ -364,7 +367,7 @@ export default function Folders({ goTo }) {
 							selectableCount={selectableIds.length} allSelected={allSelected} onSelectAll={() => setSelectedIds(allSelected ? new Set() : new Set(selectableIds))}
 							duplicateCounts={{ pending: duplicateCount('pending'), confirmed: duplicateCount('confirmed'), dismissed: duplicateCount('dismissed') }}
 							readOnly={readOnly} selecting={selecting} selectMode={selectMode} selectedCount={selectedIds.size} deleting={deleting}
-							refreshing={refreshing} syncing={syncing} canSync={Boolean(team?.googleDriveFolderId) && (drive.connected || drive.loading)}
+							refreshing={refreshing} syncing={syncing} canSync={access.isAdmin && Boolean(team?.googleDriveFolderId) && (drive.connected || drive.loading)}
 							syncHelp={syncHelp({ connected: drive.connected, loading: drive.loading, folderId: team?.googleDriveFolderId, syncing })}
 							unsetCount={unsetCount} localCount={localReceiptCount}
 							onRefresh={handleRefresh} onSync={handleSync} onFillMissing={() => setAmountsOpen(true)}

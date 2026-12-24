@@ -1,9 +1,13 @@
-import { useEffect, useState, useRef } from 'react'
+import { useCallback, useEffect, useState, useRef } from 'react'
 import Icon from '../components/Icon'
 import { button } from '../components/button'
 import { organizationAPI } from '../api/organization'
 import { useAuth } from '../context/auth'
 import { fieldRequired } from '../components/fieldMarks'
+import { orgsAPI } from '../api/orgs'
+import JoinOrgModal from '../components/JoinOrgModal'
+import OrgManageModal from '../components/OrgManageModal'
+import { clearOrgAccessCache } from '../hooks/useOrgAccess'
 
 function DeleteOrgModal({ org, ownerId, onClose, onDelete }) {
 	const field = 'grid gap-2 text-xs font-bold text-ink'
@@ -82,6 +86,9 @@ function DeleteOrgModal({ org, ownerId, onClose, onDelete }) {
 
 export default function Organization({ selectedId = null, onSelect }) {
 	const userKey = useAuth().user.userKey
+	const [showJoin, setShowJoin] = useState(false)
+	const [managing, setManaging] = useState(null)
+	const [myRequests, setMyRequests] = useState([])
 	const [organizations, setOrganizations] = useState([])
 	const [name, setName] = useState('')
 	const [editingId, setEditingId] = useState(null)
@@ -113,6 +120,9 @@ export default function Organization({ selectedId = null, onSelect }) {
 						orgName: org?.orgName ?? org?.org_name ?? org?.name ?? null,
 						createdAt: org?.createdAt ?? org?.created_at ?? null,
 						ownerId: org?.ownerId ?? org?.owner_id ?? ownerId,
+						role: org?.role ?? null,
+						pendingRequests: org?.pendingRequests ?? 0,
+						permissions: org?.permissions ?? null,
 					})).filter((o) => o.orgName && o.id)
 					: []
 				setOrganizations(items)
@@ -127,6 +137,23 @@ export default function Organization({ selectedId = null, onSelect }) {
 		}
 		fetchOrganizations()
 	}, [userKey])
+
+	const updatePending = useCallback((orgId, count) => setOrganizations((cur) => cur.map((o) => o.id === orgId ? { ...o, pendingRequests: count } : o)), [])
+	const loadMyRequests = () => orgsAPI.myRequests().then(setMyRequests).catch(() => setMyRequests([]))
+	useEffect(() => { loadMyRequests() }, [])
+
+	const leave = async (org) => {
+		if (!window.confirm(`Leave ${org.orgName}? You will lose access to its data.`)) return
+		try {
+			await orgsAPI.leave(org.id)
+			clearOrgAccessCache()
+			setOrganizations((cur) => cur.filter((o) => o.id !== org.id))
+			if (selectedId === org.id && onSelect) onSelect(null)
+			setToast({ type: 'success', message: `You left ${org.orgName}.` })
+		} catch (error) {
+			setToast({ type: 'error', message: error?.response?.data?.detail || 'Could not leave the organization.' })
+		}
+	}
 
 	const formatCreatedAt = (value) => {
 		if (!value) return null
@@ -152,7 +179,7 @@ export default function Organization({ selectedId = null, onSelect }) {
 			ownerIdRef.current = ownerId
 			if (editingId === null) {
 				const created = await organizationAPI.createOrganization({ orgName: value, ownerId })
-				setOrganizations((cur) => [...cur, { id: created.id, orgName: created.orgName, createdAt: created.createdAt, ownerId: created.ownerId }])
+				setOrganizations((cur) => [...cur, { id: created.id, orgName: created.orgName, createdAt: created.createdAt, ownerId: created.ownerId, role: created.role, permissions: created.permissions }])
 				setToast({ type: 'success', message: `Organization ${value} is created successfully.` })
 			} else {
 				const updated = await organizationAPI.updateOrganization(editingId, { orgName: value })
@@ -193,6 +220,7 @@ export default function Organization({ selectedId = null, onSelect }) {
 	const select = (org) => {
 		if (!onSelect) return
 		onSelect({ id: org.id, orgName: org.orgName, createdAt: org.createdAt, ownerId: org.ownerId })
+		orgsAPI.setActive(org.id).catch(() => {}) // best effort: the server keeps it as the default organization
 		setToast({ type: 'success', message: `Organization ${org.orgName} selected.` })
 	}
 
@@ -219,7 +247,7 @@ export default function Organization({ selectedId = null, onSelect }) {
 			{toast && <div className="fixed top-5 left-1/2 z-30 flex w-[min(100%-2.5rem,520px)] -translate-x-1/2 items-start gap-3 rounded-xl border bg-white p-4 shadow-lg" role="status" aria-live="polite"><span className={`grid size-8 shrink-0 place-items-center rounded-lg ${toast.type === 'success' ? 'bg-green-soft text-green' : 'bg-red-50 text-red-600'}`}><Icon name={toast.type === 'success' ? 'check' : 'close'} size={16} /></span><p className="flex-1 pt-1 text-sm text-ink">{toast.message}</p><button className="rounded-md px-1 text-muted hover:text-ink focus-visible:outline-[3px] focus-visible:outline-blue-ring" type="button" onClick={() => setToast(null)} aria-label="Dismiss notification"><Icon name="close" size={16} /></button></div>}
 			<header className="mb-9 flex items-end justify-between gap-6 max-[820px]:flex-col max-[820px]:items-start">
 				<div><p className="mb-2.5 text-[11px] font-bold tracking-widest uppercase text-muted">Workspace</p><h1 className="font-display text-[clamp(28px,3vw,42px)] leading-[1.08] tracking-tighter text-ink">Organizations</h1><p className="mt-3 text-[13px] leading-[1.55] text-muted">Create and manage the organizations that keep your finances separate.</p></div>
-				<button className={button.primary} type="button" onClick={() => setShowModal(true)}><Icon name="plus" size={16} /> Add organization</button>
+				<span className="flex flex-wrap gap-2"><button className={button.secondary} type="button" onClick={() => setShowJoin(true)}>Join organization</button><button className={button.primary} type="button" onClick={() => setShowModal(true)}><Icon name="plus" size={16} /> Add organization</button></span>
 			</header>
 			<section className="grid content-start gap-4.5 rounded-[14px] border border-line bg-white p-5.5 max-[560px]:p-4">
 				<div className="flex items-start justify-between gap-4.5"><div><h2 className="font-display text-[17px] tracking-[-0.03em]">Your organizations</h2><p className="mt-1.5 text-[13px] leading-[1.55] text-muted">{loading ? 'Loading organizations…' : `${organizations.length} from server`}</p></div><span className="rounded-[20px] bg-blue-soft px-2.25 py-1.5 text-[11px] font-bold text-blue">{organizations.length} {organizations.length === 1 ? 'organization' : 'organizations'}</span></div>
@@ -227,10 +255,13 @@ export default function Organization({ selectedId = null, onSelect }) {
 					{loading ? <div className="grid min-h-48 place-items-center p-8 text-center"><p className="text-sm text-muted">Loading…</p></div> : organizations.length ? organizations.map((org) => {
 						const created = formatCreatedAt(org.createdAt)
 						const isSelected = org.id === selectedId
-						return <div className={`flex items-center gap-3 border-t border-line py-4 ${isSelected ? 'rounded-lg bg-blue-soft/40 -mx-2 px-2' : ''}`} key={org.id}><span className="grid size-8.5 shrink-0 place-items-center rounded-lg bg-blue-soft text-blue"><Icon name="grid" size={16} /></span><span className="grid flex-1 gap-1.25"><strong className="flex items-center gap-2">{org.orgName}{isSelected && <span className="rounded-full bg-blue px-2 py-0.5 text-[10px] font-bold text-white">Selected</span>}</strong><small className="text-xs text-muted">{created ? `Created ${created} • Synced from server` : 'Synced from server'}</small></span><span className="flex items-center gap-2"><button className={`rounded-md border px-1.75 py-1.25 text-[10px] font-bold ${isSelected ? 'border-blue bg-blue text-white' : 'border-line bg-transparent text-blue hover:border-blue hover:bg-blue-soft'}`} onClick={() => select(org)} disabled={isSelected} aria-pressed={isSelected}>{isSelected ? 'Selected' : 'Select'}</button><button className="rounded-md border border-line bg-transparent px-1.75 py-1.25 text-[10px] font-bold text-blue hover:border-blue hover:bg-blue-soft" onClick={() => edit(org.id)}>Edit</button><button className="rounded-md border border-line bg-transparent px-1.75 py-1.25 text-[10px] font-bold text-brown hover:border-brown hover:bg-brown-soft" onClick={() => setDeletingOrg(org)}>Remove</button></span></div>
+						return <div className={`flex items-center gap-3 border-t border-line py-4 ${isSelected ? 'rounded-lg bg-blue-soft/40 -mx-2 px-2' : ''}`} key={org.id}><span className="grid size-8.5 shrink-0 place-items-center rounded-lg bg-blue-soft text-blue"><Icon name="grid" size={16} /></span><span className="grid flex-1 gap-1.25"><strong className="flex items-center gap-2">{org.orgName}{org.role && <span className="rounded-full bg-blue-soft px-2 py-0.5 text-[10px] font-bold uppercase text-blue">{org.role}</span>}{isSelected && <span className="rounded-full bg-blue px-2 py-0.5 text-[10px] font-bold text-white">Selected</span>}</strong><small className="text-xs text-muted">{created ? `Created ${created} • Synced from server` : 'Synced from server'}</small></span><span className="flex items-center gap-2"><button className={`rounded-md border px-1.75 py-1.25 text-[10px] font-bold ${isSelected ? 'border-blue bg-blue text-white' : 'border-line bg-transparent text-blue hover:border-blue hover:bg-blue-soft'}`} onClick={() => select(org)} disabled={isSelected} aria-pressed={isSelected}>{isSelected ? 'Selected' : 'Select'}</button><button className="rounded-md border border-line bg-transparent px-1.75 py-1.25 text-[10px] font-bold text-blue hover:border-blue hover:bg-blue-soft" onClick={() => edit(org.id)} hidden={!(org.role === 'owner' || org.role === 'admin')}>Edit</button>{(org.role === 'owner' || org.role === 'admin') && <button className="relative rounded-md border border-line bg-transparent px-1.75 py-1.25 text-[10px] font-bold text-blue hover:border-blue hover:bg-blue-soft" onClick={() => setManaging(org)} aria-label={org.pendingRequests ? `Manage, ${org.pendingRequests} pending join request${org.pendingRequests === 1 ? '' : 's'}` : 'Manage'} title={org.pendingRequests ? `${org.pendingRequests} pending join request${org.pendingRequests === 1 ? '' : 's'}` : undefined}>Manage{org.pendingRequests > 0 && <span className="absolute -top-2 -right-2 grid h-4.5 min-w-4.5 place-items-center rounded-full bg-red-600 px-1 text-[10px] leading-none font-bold text-white" aria-hidden="true">{org.pendingRequests > 9 ? '9+' : org.pendingRequests}</span>}</button>}{org.role === 'owner' ? <button className="rounded-md border border-line bg-transparent px-1.75 py-1.25 text-[10px] font-bold text-brown hover:border-brown hover:bg-brown-soft" onClick={() => setDeletingOrg(org)}>Remove</button> : <button className="rounded-md border border-line bg-transparent px-1.75 py-1.25 text-[10px] font-bold text-brown hover:border-brown hover:bg-brown-soft" onClick={() => leave(org)}>Leave</button>}</span></div>
 					}) : <div className="grid min-h-48 place-items-center p-8 text-center"><div><span className="mx-auto grid size-12 place-items-center rounded-2xl bg-blue-soft text-blue"><Icon name="grid" size={22} /></span><h3 className="mt-4 font-display text-[16px]">No organizations yet</h3><p className="mt-1 text-xs text-muted">Create your first organization to keep your finances separate.</p><button className={`${button.primary} mt-4`} type="button" onClick={() => setShowModal(true)}><Icon name="plus" size={16} /> Add organization</button></div></div>}
 				</div>
 			</section>
+			{myRequests.length > 0 && <section className="mt-5 grid gap-3 rounded-[14px] border border-line bg-white p-5.5 max-[560px]:p-4"><h2 className="font-display text-[17px] tracking-[-0.03em]">Your join requests</h2>{myRequests.map((r) => <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3 text-[13px]" key={r.id}><span><strong>{r.orgName || 'Organization'}</strong><small className="ml-2 text-xs text-muted">{new Date(r.createdAt).toLocaleDateString()}</small></span><span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${r.status === 'approved' ? 'bg-green-soft text-green' : r.status === 'rejected' ? 'bg-red-50 text-red-700' : 'bg-blue-soft text-blue'}`}>{r.status === 'rejected' && r.cooldownUntil && new Date(r.cooldownUntil) > new Date() ? `Declined, ask again after ${new Date(r.cooldownUntil).toLocaleString()}` : r.status}</span></div>)}</section>}
+			{showJoin && <JoinOrgModal onClose={() => setShowJoin(false)} onRequested={loadMyRequests} />}
+			{managing && <OrgManageModal org={managing} me={{ userKey }} onClose={() => setManaging(null)} onPendingChange={updatePending} />}
 			{showModal && <div className="fixed inset-0 z-20 grid place-items-center bg-[rgb(28_35_36/38%)] p-5" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && closeModal()}><div className="max-h-full w-[min(100%,480px)] overflow-y-auto rounded-[14px] border border-line bg-white p-6 shadow-[0_20px_50px_rgb(28_35_36/18%)]" role="dialog" aria-modal="true" aria-labelledby="organization-modal-title"><div className="mb-6 flex items-start justify-between gap-4"><div><h2 id="organization-modal-title" className="font-display text-[20px] tracking-[-0.03em]">{editingId === null ? 'Add organization' : 'Edit organization'}</h2><p className="mt-1.5 text-[13px] leading-6 text-muted">Give this organization a clear, recognizable name.</p></div><button className="rounded-lg px-2 py-1 text-xs font-bold text-blue focus-visible:outline-[3px] focus-visible:outline-blue-ring" type="button" onClick={closeModal}>Close</button></div><form className="grid gap-5" onSubmit={save}><label className="grid gap-2 text-xs font-bold text-ink"><span>Organization name {fieldRequired}</span><input className="h-10 w-full rounded-lg border border-line bg-paper px-3 text-[13px] text-ink outline-none focus:border-blue focus:shadow-[0_0_0_3px_var(--color-blue-ring)]" value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Acme Inc." autoFocus disabled={saving} /></label><div className="flex gap-2 border-t border-line pt-5"><button className={button.primary} type="submit" disabled={saving}>{saving ? 'Saving…' : editingId === null ? 'Create organization' : 'Save changes'}</button><button className={button.secondary} type="button" onClick={closeModal} disabled={saving}>Cancel</button></div></form></div></div>}
 			{deletingOrg && <DeleteOrgModal org={deletingOrg} ownerId={userKey} onClose={() => setDeletingOrg(null)} onDelete={(org) => remove(org.id)} />}
 		</>

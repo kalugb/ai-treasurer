@@ -8,6 +8,7 @@ import { fieldRequired, fieldOptional, fieldRecommended } from '../components/fi
 import { OrganizationRequiredEmptyState } from '../components/OrganizationContext'
 import { useSelectedOrganization } from '../hooks/useSelectedOrganization'
 import { useSnapshotMode } from '../context/snapshotMode'
+import { useOrgAccess } from '../hooks/useOrgAccess'
 import { useToast } from '../context/toast'
 
 const roles = ['Lead', 'Co-Lead', 'Member']
@@ -184,6 +185,7 @@ function TeamModal({ team, teams, onClose, onSave, serverError }) {
 	const editing = Boolean(team)
 	const [name, setName] = useState(team?.name || '')
 	const [budget, setBudget] = useState(team?.budget ?? '')
+	const folderLocked = !useOrgAccess().isOwner // only the owner sets a team's Drive folder (Drive is the owner's connection)
 	const [googleDriveFolderId, setGoogleDriveFolderId] = useState(team?.googleDriveFolderId || '')
 	const [members, setMembers] = useState(team?.members?.length ? team.members : [])
 	const [errors, setErrors] = useState({})
@@ -244,17 +246,17 @@ function TeamModal({ team, teams, onClose, onSave, serverError }) {
 				<label className={field}>
 					<span className="relative flex items-center gap-1.5">Google Drive folder ID {fieldRecommended} <FolderIdHelpIcon /></span>
 					<div className="flex items-center gap-2">
-						<input className={`${input} flex-1`} value={googleDriveFolderId} onChange={(event) => { setGoogleDriveFolderId(event.target.value); setRemoval(null) }} placeholder="e.g. 1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms" />
+						<input className={`${input} flex-1`} disabled={folderLocked} value={googleDriveFolderId} onChange={(event) => { setGoogleDriveFolderId(event.target.value); setRemoval(null) }} placeholder="e.g. 1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upms" />
 						<button
 							type="button"
 							className="inline-flex h-10 shrink-0 items-center rounded-lg bg-red-50 px-3.5 text-[12px] font-semibold text-red-600 transition enabled:hover:bg-red-100 focus-visible:outline-[3px] focus-visible:outline-blue-ring disabled:cursor-not-allowed disabled:bg-transparent disabled:text-muted disabled:opacity-60"
 							onClick={() => { setGoogleDriveFolderId(''); setRemoval(null) }}
-							disabled={!googleDriveFolderId}
+							disabled={!googleDriveFolderId || folderLocked}
 						>
 							Remove
 						</button>
 					</div>
-					<p className="text-[11px] text-muted">Find this in the Google Drive folder URL: drive.google.com/drive/folders/<strong>FOLDER_ID</strong></p>
+					<p className="text-[11px] text-muted">{folderLocked ? 'Only the organization owner can set or change the Google Drive folder.' : <>Find this in the Google Drive folder URL: drive.google.com/drive/folders/<strong>FOLDER_ID</strong></>}</p>
 				</label>
 				<fieldset className="grid gap-3">
 					<legend className="text-xs font-bold text-ink">Team members {fieldOptional}</legend>
@@ -360,7 +362,9 @@ export default function TeamManagement() {
 	const [search, setSearch] = useState('')
 	const [dateOrder, setDateOrder] = useState('desc')
 	const { push } = useToast()
-	const { readOnly } = useSnapshotMode()
+	const { readOnly: snapshotReadOnly } = useSnapshotMode()
+	const access = useOrgAccess()
+	const readOnly = snapshotReadOnly || !access.canWriteTeams // the server refuses the rest anyway
 
 	useEffect(() => {
 		if (!organization?.id) return

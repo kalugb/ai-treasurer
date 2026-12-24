@@ -2,7 +2,7 @@
 
 Strictly user-scoped: every call resolves the caller's organizations via ownerId and refuses
 any org/team not owned by the caller, so one user's agent can never read another user's data.
-Read-only by design — nothing here inserts, updates, or deletes.
+Read-only by design â€” nothing here inserts, updates, or deletes.
 """
 import json
 from dataclasses import dataclass, field
@@ -13,6 +13,7 @@ from langchain_core.tools import tool
 from langgraph.runtime import get_runtime
 
 from services import duplicates
+from services.org_access import MEMBERS_COLLECTION, allowed_team_ids
 ORG_COLLECTION = "organizations"
 TEAMS_COLLECTION = "departments"
 RECEIPTS_COLLECTION = "receipts"
@@ -30,11 +31,11 @@ class AgentContext:
     skills_loaded: set = field(default_factory=set)  # load_skill answers in full only once per run
 
 
-ALLOWED_COLLECTIONS = frozenset({ORG_COLLECTION, TEAMS_COLLECTION, RECEIPTS_COLLECTION, REIMBURSEMENT_COLLECTION})
+ALLOWED_COLLECTIONS = frozenset({ORG_COLLECTION, TEAMS_COLLECTION, RECEIPTS_COLLECTION, REIMBURSEMENT_COLLECTION, MEMBERS_COLLECTION})
 
 
 class _ReadOnlyCollection:
-    """Exposes only find() on one collection — no insert/update/delete."""
+    """Exposes only find() on one collection â€” no insert/update/delete."""
     def __init__(self, collection):
         self._collection = collection
 
@@ -56,7 +57,7 @@ class _ReadOnlyCollections:
 
 
 # the agent is a shared singleton built at startup; the narrowed handle is set once there.
-# identity/org never live here — they ride per-call via AgentContext.
+# identity/org never live here â€” they ride per-call via AgentContext.
 _mongo = None
 
 
@@ -66,13 +67,13 @@ def set_mongo(db):
     _mongo = _ReadOnlyCollections(db) if db is not None else None
 
 
-def _owned_orgs(owner_id: str) -> list[dict]:
-    # organizations.ownerId is a plain string (camelCase, legacy snake fallbacks)
-    for field in ("ownerId", "owner_id", "ownerID"):
-        docs = list(_mongo[ORG_COLLECTION].find({field: owner_id}))
-        if docs:
-            return docs
-    return []
+def _member_orgs(user_id: str) -> tuple[list[dict], dict[str, dict]]:
+    """Organizations the user belongs to (any role) and their membership in each, keyed by str(org id)."""
+    members = {str(m["orgId"]): m for m in _mongo[MEMBERS_COLLECTION].find({"userId": user_id})}
+    if not members:
+        return [], {}
+    orgs = list(_mongo[ORG_COLLECTION].find({"_id": {"$in": [ObjectId(i) for i in members]}}))
+    return orgs, members
 
 
 def _scope(ctx: AgentContext) -> tuple[list[dict], str | None]:
@@ -86,15 +87,15 @@ def _scope(ctx: AgentContext) -> tuple[list[dict], str | None]:
     if not ctx.owner_id:
         return [], "No user context; cannot read any data."
 
-    orgs = _owned_orgs(ctx.owner_id)
+    orgs, members = _member_orgs(ctx.owner_id)
     if not orgs:
         return [], "You don't have any organizations yet."
 
     org_ids = {str(o["_id"]) for o in orgs}
     if ctx.org_id:
         if ctx.org_id not in org_ids:
-            # the selected org isn't owned by this user — refuse, do not leak
-            return [], "The selected organization isn't one you own."
+            # the selected org isn't owned by this user â€” refuse, do not leak
+            return [], "The selected organization isn't one you belong to."
         org_ids = {ctx.org_id}
 
     oid_list = [ObjectId(i) for i in org_ids]
@@ -102,6 +103,8 @@ def _scope(ctx: AgentContext) -> tuple[list[dict], str | None]:
     teams = list(_mongo[TEAMS_COLLECTION].find({"orgId": {"$in": oid_list}}))
     if not teams:
         teams = list(_mongo[TEAMS_COLLECTION].find({"orgId": {"$in": list(org_ids)}}))
+    # a plain member only sees the teams their permissions allow (owner/admin: all)
+    teams = [t for t in teams if str(t["_id"]) in allowed_team_ids(members.get(str(t.get("orgId"))), [str(t["_id"])])]
     return teams, None
 
 
@@ -148,7 +151,7 @@ def get_teams_overview() -> str:
 def get_team_receipts(team_name: str) -> str:
     """Get the receipts for one team by name, with each receipt's name, amount, date, source,
     reimbursement state (reimbursed or not), and any label/notes. Use this when the user asks about a specific team's receipts or
-    transactions. Read-only — this cannot add, edit, or delete receipts."""
+    transactions. Read-only â€” this cannot add, edit, or delete receipts."""
     ctx = get_runtime(AgentContext).context
     teams, error = _scope(ctx)
     if error:
@@ -172,7 +175,7 @@ def get_team_receipts(team_name: str) -> str:
         date = _receipt_date(r)
         source = "Local upload" if r.get("createdFrom") == "local_upload" else "Google Drive"
         extra = r.get("label") or r.get("description") or ""
-        extra = f" — {extra}" if extra else ""
+        extra = f" â€” {extra}" if extra else ""
         dupe = dupes.get(str(r["_id"]))
         note = ""
         if dupe and dupe["status"] != "dismissed":
@@ -204,7 +207,7 @@ def _receipt_date(doc: dict) -> str:
     # mirror google_drive._to_out: local uses createdAt; Drive uses receiptMetadata.modifiedTime
     if doc.get("createdFrom") == "local_upload":
         created = doc.get("createdAt")
-        return created.date().isoformat() if hasattr(created, "date") else "—"
+        return created.date().isoformat() if hasattr(created, "date") else "â€”"
     raw = doc.get("receiptMetadata")
     if isinstance(raw, str) and raw:
         try:
@@ -213,4 +216,4 @@ def _receipt_date(doc: dict) -> str:
                 return modified[:10]
         except json.JSONDecodeError:
             pass
-    return "—"
+    return "â€”"

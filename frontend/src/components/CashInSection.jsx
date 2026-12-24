@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useOrgAccess } from '../hooks/useOrgAccess'
 import Icon from './Icon'
 import Modal from './Modal'
 import AddCashInModal from './AddCashInModal'
@@ -17,7 +18,9 @@ const EMPTY = { records: [], total: 0, count: 0 }
 
 export default function CashInSection({ orgId, ownerId }) {
 	const { push } = useToast()
-	const { readOnly } = useSnapshotMode()
+	const { readOnly: snapshotReadOnly } = useSnapshotMode()
+	const access = useOrgAccess()
+	const readOnly = snapshotReadOnly || !access.isAdmin // members can read cash flow, owner/admin change it
 	const [data, setData] = useState(EMPTY)
 	const [version, setVersion] = useState(0)
 	const [editing, setEditing] = useState(() => (!readOnly && sessionStorage.getItem('autoAddCashIn') === '1' ? {} : null)) // null = closed, {} = add, record = edit; the flag is set by the Cash flow summary's empty state

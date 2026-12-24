@@ -8,13 +8,15 @@ from starlette.concurrency import run_in_threadpool
 from services.mongodb import mongodb_ops
 from services.redis.cache import CacheStore
 from services.supabase import supabase_ops
+from services import orgs
+from services.org_access import ADMIN, MEMBERS_COLLECTION, OWNER, clean_permissions
 from routers.teams import (
     RECEIPTS_CACHE_KEY_NAME,
     RECEIPTS_COLLECTION,
     CASHFLOW_COLLECTION,
     TYPE_CASH_IN,
     COLLECTION_NAME as TEAMS_COLLECTION,
-    _verify_org_owner,
+    _verify_org_access,
 )
 
 from models.organization import CreateOrganizationRequest, UpdateOrganizationRequest
@@ -32,13 +34,16 @@ def get_mongo(request: Request):
 def get_cache_redis(request: Request):
     return request.app.state.cache
 
-def _to_out(doc: dict) -> dict:
+def _to_out(doc: dict, role: str | None = None, permissions: dict | None = None, pending: int = 0) -> dict:
     # mongo stores camelCase (orgName/ownerId/createdAt) — support snake fallback for legacy
     return {
         "id": str(doc["_id"]),
         "orgName": doc.get("orgName", doc.get("org_name")),
         "ownerId": doc.get("ownerId", doc.get("owner_id", doc.get("ownerID"))),
         "createdAt": doc.get("createdAt", doc.get("created_at")),
+        "role": role,  # the caller's role in it (None where it is not known)
+        "pendingRequests": pending,  # join requests waiting for a decision (only counted for owner/admin)
+        "permissions": permissions,  # the caller's permission map (a member's grants; the UI hides what the server would refuse)
     }
 
 def _parse_id(org_id: str) -> ObjectId:
@@ -48,29 +53,30 @@ def _parse_id(org_id: str) -> ObjectId:
         raise HTTPException(status_code=400, detail="Invalid organization id")
 
 @router.get("/organizations")
-async def get_organization(ownerId: str = Depends(current_owner_id), mongo=Depends(get_mongo), cache: CacheStore = Depends(get_cache_redis)):
+async def get_organization(ownerId: str = Depends(current_owner_id), mongo=Depends(get_mongo)):
+    """Every organization the caller belongs to (any role), with their role in each. Not cached: membership
+    changes (join, remove, transfer) must show at once."""
     if mongo is None:
         raise HTTPException(status_code=503, detail="Database not available")
-    cache_key = cache.key_builder(ownerId, CACHE_KEY_NAME)
-    cached_data = await cache.get(cache_key)
-    if cached_data is not None:
-        return cached_data
-
-    # mongo uses camelCase ownerId
-    query = {"ownerId": ownerId}
-    docs = await mongodb_ops.read(mongo, collection_name=COLLECTION_NAME, query=query, read_many=True)
+    memberships = await mongodb_ops.read(mongo, collection_name=MEMBERS_COLLECTION, query={"userId": ownerId}, read_many=True) or []
+    roles = {m["orgId"]: m.get("role") for m in memberships}
+    perms = {m["orgId"]: clean_permissions(m.get("permissions")) for m in memberships}
+    docs = await mongodb_ops.read(mongo, collection_name=COLLECTION_NAME, query={"_id": {"$in": list(roles)}}, read_many=True) if roles else []
     if not docs:
-        # fallback for legacy snake/ownerID docs
-        for fallback in [{"owner_id": ownerId}, {"ownerID": ownerId}]:
+        # an organization that predates memberships still resolves through its stored owner
+        for fallback in [{"ownerId": ownerId}, {"owner_id": ownerId}, {"ownerID": ownerId}]:
             docs = await mongodb_ops.read(mongo, collection_name=COLLECTION_NAME, query=fallback, read_many=True)
             if docs:
+                roles = {d["_id"]: OWNER for d in docs}
                 break
     if not docs:
         raise HTTPException(status_code=404, detail="Organization not found")
-
-    result = [_to_out(d) for d in docs]
-    await cache.set(cache_key, result)
-    return result
+    managed = [oid for oid, role in roles.items() if role in (OWNER, ADMIN)]
+    waiting = await mongodb_ops.read(mongo, collection_name=orgs.REQUESTS_COLLECTION, query={"orgId": {"$in": managed}, "status": "pending"}, projection={"orgId": 1}, read_many=True) if managed else []
+    pending = {}
+    for row in waiting or []:
+        pending[row["orgId"]] = pending.get(row["orgId"], 0) + 1
+    return [_to_out(d, roles.get(d["_id"]), perms.get(d["_id"], clean_permissions(None)), pending.get(d["_id"], 0)) for d in docs]
 
 @router.post("/organizations", status_code=201)
 async def create_organization(payload: CreateOrganizationRequest, ownerId: str = Depends(current_owner_id), mongo=Depends(get_mongo), cache: CacheStore = Depends(get_cache_redis)):
@@ -79,15 +85,16 @@ async def create_organization(payload: CreateOrganizationRequest, ownerId: str =
     org_name = payload.org_name.strip()
     if not org_name:
         raise HTTPException(status_code=400, detail="Organization name cannot be empty")
-    # duplicate check (exact match) — mongo uses camelCase
+    # duplicate check (exact match) - mongo uses camelCase
     existing = await mongodb_ops.read(mongo, collection_name=COLLECTION_NAME, query={"ownerId": ownerId, "orgName": org_name}, read_many=True)
     if existing:
         raise HTTPException(status_code=409, detail="Organization name already exists")
     doc = {"orgName": org_name, "ownerId": ownerId, "createdAt": datetime.now(timezone.utc)}
     inserted_id = await mongodb_ops.create(mongo, doc_to_create=doc, collection_name=COLLECTION_NAME)
     doc["_id"] = inserted_id
-    await cache.delete(cache.key_builder(ownerId, CACHE_KEY_NAME))
-    return _to_out(doc)
+    # the creator is the owner; their first organization also becomes the active one
+    await run_in_threadpool(orgs.add_owner, mongo, inserted_id, ownerId)
+    return _to_out(doc, OWNER, clean_permissions(None))
 
 @router.put("/organizations/{org_id}")
 async def update_organization(org_id: str, payload: UpdateOrganizationRequest, ownerId: str = Depends(current_owner_id), mongo=Depends(get_mongo), cache: CacheStore = Depends(get_cache_redis)):
@@ -100,7 +107,7 @@ async def update_organization(org_id: str, payload: UpdateOrganizationRequest, o
     existing = await mongodb_ops.read(mongo, collection_name=COLLECTION_NAME, query={"_id": oid})
     if existing is None:
         raise HTTPException(status_code=404, detail="Organization not found")
-    await _verify_org_owner(mongo, oid, ownerId)
+    await _verify_org_access(mongo, oid, ownerId, ADMIN)
     owner_id_val = existing.get("ownerId", existing.get("owner_id", existing.get("ownerID")))
     # duplicate check within same owner — camelCase
     dup = await mongodb_ops.read(mongo, collection_name=COLLECTION_NAME, query={"ownerId": owner_id_val, "orgName": org_name, "_id": {"$ne": oid}})
@@ -124,6 +131,9 @@ def _cascade_queries(oid: ObjectId, org_id: str, team_oids: list[ObjectId]) -> l
         (RECEIPTS_COLLECTION, {"$or": [{"departmentID": {"$in": team_oids}}, {"orgID": {"$in": org_forms}}]}),
         (CASHFLOW_COLLECTION, {"$or": [{"teamInvolvedId": {"$in": team_oids}}, {"orgId": {"$in": org_forms}}]}),
         (TEAMS_COLLECTION, {"orgId": {"$in": org_forms}}),
+        (MEMBERS_COLLECTION, {"orgId": oid}),
+        (orgs.REQUESTS_COLLECTION, {"orgId": oid}),
+        (orgs.AUDIT_COLLECTION, {"orgId": oid}),
         (COLLECTION_NAME, {"_id": oid}),
     ]
 
@@ -156,7 +166,7 @@ async def organization_delete_impact(org_id: str, request: Request, ownerId: str
     existing = await mongodb_ops.read(mongo, collection_name=COLLECTION_NAME, query={"_id": oid})
     if existing is None:
         raise HTTPException(status_code=404, detail="Organization not found")
-    await _verify_org_owner(mongo, oid, ownerId)
+    await _verify_org_access(mongo, oid, ownerId, OWNER)
     team_oids, receipts, records = await _cascade_scopes(mongo, oid, org_id)
     paid = [record.get("amount") or 0.0 for record in records if record.get("status") == "Reimbursed"]
     history = request.app.state.history_mongo
@@ -179,7 +189,7 @@ async def delete_organization(org_id: str, request: Request, ownerId: str = Depe
     existing = await mongodb_ops.read(mongo, collection_name=COLLECTION_NAME, query={"_id": oid})
     if existing is None:
         raise HTTPException(status_code=404, detail="Organization not found")
-    await _verify_org_owner(mongo, oid, ownerId)
+    await _verify_org_access(mongo, oid, ownerId, OWNER)
     owner_id_val = existing.get("ownerId", existing.get("owner_id", existing.get("ownerID")))
     team_oids, receipts, _ = await _cascade_scopes(mongo, oid, org_id)
     cashins = await _org_cashins(mongo, oid, org_id)

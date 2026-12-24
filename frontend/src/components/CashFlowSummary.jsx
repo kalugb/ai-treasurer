@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useOrgAccess } from '../hooks/useOrgAccess'
 import Icon from './Icon'
 import { button } from './button'
 import { cashInAPI } from '../api/cashin'
@@ -15,7 +16,9 @@ const EMPTY = { balance: 0, totalCashIn: 0, totalReimbursement: 0, cashInCount: 
 
 export default function CashFlowSummary({ orgId, ownerId, goToTab }) {
 	const { push } = useToast()
-	const { readOnly } = useSnapshotMode()
+	const { readOnly: snapshotReadOnly } = useSnapshotMode()
+	const access = useOrgAccess()
+	const readOnly = snapshotReadOnly || !access.isAdmin // members can read cash flow, owner/admin change it
 	const [data, setData] = useState(EMPTY)
 	const [loadingMore, setLoadingMore] = useState(false)
 	const [typeFilter, setTypeFilter] = useState('all')
