@@ -119,11 +119,11 @@ def prepare_databases(main_db, ai_db, history_db):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    mongo_clients, supabase_client,  = await asyncio.gather(
+    mongo_clients, supabase_client, llm_inference, embeddings_client = await asyncio.gather(
         init_mongodb(),
         init_supabase(),
-        # init_llm_inference(),
-        # init_embeddings_client()
+        init_llm_inference(),
+        init_embeddings_client()
     )
     
     # do this trick to unpack the clients tuple into individual variables
@@ -145,8 +145,8 @@ async def lifespan(app: FastAPI):
     app.state.history_mongo = mongodb_client["history"] if mongodb_client else None  # snapshots; same cluster/client as the main DB
     prepare_databases(mongodb_database_client, app.state.ai_mongo, app.state.history_mongo)
     app.state.redis_link = redis_link
-    app.state.llm_inference = None # llm_inference
-    app.state.embeddings_client = None # embeddings_client
+    app.state.llm_inference = llm_inference
+    app.state.embeddings_client = embeddings_client
     app.state.supabase = supabase_client
     
     check_services(app)
