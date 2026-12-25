@@ -23,6 +23,7 @@ import { BulkScanProvider } from './context/BulkScanProvider'
 import ToastStack from './components/ToastStack'
 import BulkReviewModal from './components/BulkReviewModal'
 import OnboardingTour from './components/OnboardingTour'
+import { navGroups } from './api/mockData'
 
 export default function App() {
 	const [page, setPage] = useState(() => {
@@ -42,6 +43,8 @@ export default function App() {
 	const exitSnapshot = () => { snapshotMode.exit(); setPage('snapshots') }
 	useEffect(() => {
 		try { sessionStorage.setItem('page', page) } catch { /* ignore */ }
+		const label = navGroups.flatMap((g) => g.items).find((i) => i.id === page)?.label
+		document.title = label ?? 'AI Treasurer'
 	}, [page])
 	const [selectedOrganization, setSelectedOrganization] = useState(() => {
 		try {
