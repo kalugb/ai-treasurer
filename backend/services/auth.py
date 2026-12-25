@@ -25,12 +25,12 @@ ACCESS_COOKIE = "sb_access"
 REFRESH_COOKIE = "sb_refresh"
 PKCE_COOKIE = "sb_pkce"  # Google sign-in: "<0|1>:<code verifier>" (remember choice + verifier), lives 10 minutes
 REMEMBER_COOKIE = "sb_remember"  # present = "remember me" was ticked; read on refresh to keep the cookies persistent
-ACCESS_PATH = "/api"
-REFRESH_PATH = "/api/auth"
+ACCESS_PATH = "/"
+REFRESH_PATH = "/"
 REFRESH_MAX_AGE = 60 * 60 * 24 * 60
 BAD_LOGIN = "Invalid username/email or password."
 
-DEFAULT_ORIGINS = ["http://localhost:5173", "http://localhost:8080", "http://localhost:80", "https://ai-treasurer-eight.vercel.app"]
+DEFAULT_ORIGINS = ["http://localhost:5173", "http://localhost:8080", "http://localhost:80", "https://app.aitreasurer.dpdns.org"]
 
 
 def _url() -> str:
@@ -43,7 +43,7 @@ def frontend_url() -> str:
 
 
 def allowed_origins() -> list[str]:
-    extra = [o.strip().rstrip("/") for o in (os.getenv("ALLOWED_ORIGINS") or "").split(",") if o.strip()]
+    extra = [o.strip().rstrip("/") for o in ((os.getenv("CORS_ORIGINS") or "") + "," + (os.getenv("ALLOWED_ORIGINS") or "")).split(",") if o.strip()]
     origins = [*DEFAULT_ORIGINS, frontend_url(), *extra]
     return list(dict.fromkeys(origins))
 
@@ -202,7 +202,7 @@ def google_authorize_url(challenge: str) -> str:
     from urllib.parse import urlencode
     query = urlencode({
         "provider": "google",
-        "redirect_to": f"{frontend_url()}/api/auth/google/callback",
+        "redirect_to": os.getenv("GOOGLE_OAUTH_REDIRECT_URL") or f"{frontend_url()}/api/auth/google/callback",
         "code_challenge": challenge,
         "code_challenge_method": "s256",
     })

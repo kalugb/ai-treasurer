@@ -1,3 +1,4 @@
+import logging
 """Sign up, sign in/out and session refresh. Tokens only ever travel in httpOnly cookies set here."""
 import asyncio
 import time
@@ -225,13 +226,13 @@ async def google_callback(request: Request, code: str | None = None, error: str 
         return redirect
 
     if error or not code or not verifier:
-        return finish(f"{home}/?auth=error")
+        return finish(f"{home}/?auth=error&reason=" + ("denied" if error else "missing_code"))
     try:
         session = await auth.exchange_code(code, verifier)
         user = await run_in_threadpool(users.ensure_account, _db(request), session["user"], "google")
     except Exception as e:
-        print(f"Google sign-in failed: {type(e).__name__}")
-        return finish(f"{home}/?auth=error")
+        logging.getLogger(__name__).exception("Google sign-in failed")
+        return finish(f"{home}/?auth=error&reason=exchange_failed")
     if user.get("status", "active") != "active":
         return finish(f"{home}/?auth=disabled")
     redirect = finish(f"{home}/")
