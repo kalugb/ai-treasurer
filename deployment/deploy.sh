@@ -9,4 +9,10 @@ git pull --ff-only origin main
 
 cd deployment
 
-docker compose up -d --build
+docker compose down -v --remove-orphans
+
+docker compose build --no-cache
+
+docker compose up -d
+
+docker compose ps
