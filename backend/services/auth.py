@@ -83,8 +83,10 @@ def verify_token(token: str) -> dict:
     except jwt.PyJWKClientError as e:  # Supabase unreachable / unknown key id
         if isinstance(e, jwt.PyJWKClientConnectionError):
             raise HTTPException(status_code=503, detail="Sign-in service unavailable")
+        print(f"401: signing key lookup failed: {type(e).__name__}: {e}")
         raise HTTPException(status_code=401, detail="Not signed in")
-    except jwt.PyJWTError:
+    except jwt.PyJWTError as e:
+        print(f"401: access token rejected: {type(e).__name__}: {e}")
         raise HTTPException(status_code=401, detail="Not signed in")
 
 

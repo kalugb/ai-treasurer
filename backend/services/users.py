@@ -180,6 +180,7 @@ async def get_current_user(request: Request) -> dict:
     """The signed-in user, from the httpOnly session cookie. 401 without a valid session, 403 for a disabled account."""
     token = request.cookies.get(auth.ACCESS_COOKIE)
     if not token:
+        print(f"401 {request.url.path}: no {auth.ACCESS_COOKIE} cookie (cookies sent: {sorted(request.cookies)})")
         raise HTTPException(status_code=401, detail="Not signed in")
     claims = auth.verify_token(token)
     db = request.app.state.mongo
