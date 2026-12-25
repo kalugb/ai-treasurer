@@ -30,7 +30,7 @@ REFRESH_PATH = "/api/auth"
 REFRESH_MAX_AGE = 60 * 60 * 24 * 60
 BAD_LOGIN = "Invalid username/email or password."
 
-DEFAULT_ORIGINS = ["http://localhost:5173", "http://localhost:8080", "http://localhost:80", "http://ai-treasurer-eight.vercel.app"]
+DEFAULT_ORIGINS = ["http://localhost:5173", "http://localhost:8080", "http://localhost:80", "https://ai-treasurer-eight.vercel.app"]
 
 
 def _url() -> str:
