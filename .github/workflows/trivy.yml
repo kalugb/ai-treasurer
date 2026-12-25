@@ -52,10 +52,16 @@ jobs:
       - name: Deploy to EC2
         env:
           SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
-          TARGET: ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }}
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
         run: |
+          # secrets pasted with a trailing newline/space break ssh ("hostname contains invalid characters")
+          host=$(printf '%s' "$EC2_HOST" | tr -d '[:space:]')
+          user=$(printf '%s' "$EC2_USER" | tr -d '[:space:]')
+          [[ "$host" =~ ^[A-Za-z0-9.-]+$ ]] || { echo "::error::EC2_HOST must be only an IP or hostname (no https://, user@, port or path)"; exit 1; }
+          [[ "$user" =~ ^[a-z_][a-z0-9_-]*$ ]] || { echo "::error::EC2_USER must be only the login name, e.g. ubuntu"; exit 1; }
           install -m 700 -d ~/.ssh
           printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
           # shortcut: trusts the host key seen at deploy time (no pinned key); add an EC2_KNOWN_HOSTS secret to pin it
-          ssh-keyscan -t ed25519 "${{ secrets.EC2_HOST }}" > ~/.ssh/known_hosts
-          ssh -o StrictHostKeyChecking=yes "$TARGET" 'bash ~/ai-treasurer/deployment/deploy.sh'
+          ssh-keyscan -t ed25519 "$host" > ~/.ssh/known_hosts
+          ssh -o StrictHostKeyChecking=yes "$user@$host" 'bash ~/ai-treasurer/deployment/deploy.sh'
