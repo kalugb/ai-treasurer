@@ -110,6 +110,12 @@ docker-compose up --build
 
 Serves the app through nginx on `http://localhost:8080`; nginx forwards `/api/` to the backend, which is only reachable from the machine itself (`127.0.0.1:8000`). Needs `backend/.env.docker`. Override `FRONTEND_URL`, `COOKIE_SECURE` and `CLAIM_LEGACY_USER` from the shell or a root `.env` file. On a server (e.g. EC2): put HTTPS in front of port 8080 (or terminate it in nginx), then run with `FRONTEND_URL=https://<your domain> COOKIE_SECURE=true`.
 
+### Vercel (frontend only, backend on EC2)
+
+Import the repository in Vercel with **Root Directory** set to `frontend`. `frontend/vercel.json` rewrites `/api/*` to the EC2 backend `https://aitreasurer.dpdns.org` under Vercel's own origin, so the session cookies stay first-party and no CORS or `VITE_API_URL` change is needed. External rewrite CDN caching is disabled there because API responses are per-user.
+
+On the EC2 backend set `FRONTEND_URL=https://<your-vercel-domain>` and `COOKIE_SECURE=true` (then restart), and add `https://<your-vercel-domain>/api/auth/google/callback` to Supabase Auth > URL Configuration > Redirect URLs. Keep `GOOGLE_OAUTH_REDIRECT_URI` pointing at the EC2 backend's `/api/connect/google/callback`.
+
 ## Checks
 
 ```bash
