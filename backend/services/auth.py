@@ -25,8 +25,8 @@ ACCESS_COOKIE = "sb_access"
 REFRESH_COOKIE = "sb_refresh"
 PKCE_COOKIE = "sb_pkce"  # Google sign-in: "<0|1>:<code verifier>" (remember choice + verifier), lives 10 minutes
 REMEMBER_COOKIE = "sb_remember"  # present = "remember me" was ticked; read on refresh to keep the cookies persistent
-ACCESS_PATH = "/"
-REFRESH_PATH = "/"
+ACCESS_PATH = "/api"
+REFRESH_PATH = "/api/auth"
 REFRESH_MAX_AGE = 60 * 60 * 24 * 60
 BAD_LOGIN = "Invalid username/email or password."
 
@@ -83,10 +83,8 @@ def verify_token(token: str) -> dict:
     except jwt.PyJWKClientError as e:  # Supabase unreachable / unknown key id
         if isinstance(e, jwt.PyJWKClientConnectionError):
             raise HTTPException(status_code=503, detail="Sign-in service unavailable")
-        print(f"401: signing key lookup failed: {type(e).__name__}: {e}")
         raise HTTPException(status_code=401, detail="Not signed in")
-    except jwt.PyJWTError as e:
-        print(f"401: access token rejected: {type(e).__name__}: {e}")
+    except jwt.PyJWTError:
         raise HTTPException(status_code=401, detail="Not signed in")
 
 
@@ -220,10 +218,18 @@ async def exchange_code(code: str, verifier: str) -> dict:
 
 # ---------- cookies ----------
 
+def drop_root_copies(response: Response) -> None:
+    # shortcut: a short-lived deploy set these cookies at path "/"; a leftover copy would shadow the real one
+    # (Starlette keeps the last duplicate). Remove once those browser sessions are gone (60 days at most).
+    for name in (ACCESS_COOKIE, REFRESH_COOKIE, REMEMBER_COOKIE, PKCE_COOKIE):
+        response.delete_cookie(name, path="/")
+
+
 def set_session_cookies(response: Response, session: dict, remember: bool) -> None:
     """remember=False: browser-session cookies (no Max-Age), gone when the browser closes.
     remember=True: they survive a restart; the refresh cookie for REFRESH_MAX_AGE.
     The choice rides in REMEMBER_COOKIE so a refresh keeps it."""
+    drop_root_copies(response)
     secure = cookie_secure()
     keep = (lambda seconds: seconds) if remember else (lambda seconds: None)
     response.set_cookie(ACCESS_COOKIE, session["access_token"], max_age=keep(int(session.get("expires_in", 3600))),
@@ -242,6 +248,7 @@ def remembered(request: Request) -> bool:
 
 
 def clear_session_cookies(response: Response) -> None:
+    drop_root_copies(response)
     response.delete_cookie(ACCESS_COOKIE, path=ACCESS_PATH)
     response.delete_cookie(REFRESH_COOKIE, path=REFRESH_PATH)
     response.delete_cookie(REMEMBER_COOKIE, path=REFRESH_PATH)

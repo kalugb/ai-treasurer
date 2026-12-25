@@ -210,6 +210,7 @@ async def google_start(remember: bool = False):
     then on to Google via Supabase."""
     verifier, challenge = auth.new_pkce()
     redirect = RedirectResponse(auth.google_authorize_url(challenge), status_code=302)
+    auth.drop_root_copies(redirect)
     redirect.set_cookie(auth.PKCE_COOKIE, f"{int(remember)}:{verifier}", max_age=600, httponly=True, secure=auth.cookie_secure(),
                         samesite="lax", path=auth.REFRESH_PATH)
     return redirect
