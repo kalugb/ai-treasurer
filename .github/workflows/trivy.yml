@@ -17,3 +17,45 @@ jobs:
       - run: bash scripts/trivy-scan.sh
         env:
           TRIVY_EXIT_CODE: "1"
+
+  # Only for pushes to main: after Trivy passed and Vercel finished deploying this commit,
+  # pull + rebuild on EC2 via deployment/deploy.sh.
+  deploy:
+    needs: scan
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      statuses: read # to read the Vercel commit status
+    concurrency:
+      group: deploy-ec2
+      cancel-in-progress: false # never cut a running deploy short
+    steps:
+      - name: Wait for Vercel
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Vercel's GitHub integration reports a commit status whose context starts with "Vercel".
+          # shortcut: fails after 15 min if Vercel posts no status (e.g. an ignored build); deploy by hand then.
+          for i in $(seq 1 90); do
+            state=$(gh api "repos/${{ github.repository }}/commits/${{ github.sha }}/status" \
+              --jq '[.statuses[] | select(.context | startswith("Vercel"))][0].state // "missing"')
+            echo "Vercel: $state"
+            case "$state" in
+              success) exit 0 ;;
+              failure|error) echo "::error::Vercel deployment failed, not deploying the backend"; exit 1 ;;
+            esac
+            sleep 10
+          done
+          echo "::error::Timed out waiting for Vercel"; exit 1
+
+      - name: Deploy to EC2
+        env:
+          SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          TARGET: ${{ secrets.EC2_USER }}@${{ secrets.EC2_HOST }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
+          # shortcut: trusts the host key seen at deploy time (no pinned key); add an EC2_KNOWN_HOSTS secret to pin it
+          ssh-keyscan -t ed25519 "${{ secrets.EC2_HOST }}" > ~/.ssh/known_hosts
+          ssh -o StrictHostKeyChecking=yes "$TARGET" 'bash ~/ai-treasurer/deployment/deploy.sh'
