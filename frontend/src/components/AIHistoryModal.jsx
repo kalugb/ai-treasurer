@@ -123,7 +123,7 @@ export default function AIHistoryModal({ item, orgId, ownerId, onClose }) {
 		<div className="fixed inset-0 z-30 grid place-items-center bg-[rgb(28_35_36/38%)] p-5" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
 			<div className="flex max-h-[92vh] w-[min(100%,1100px)] flex-col overflow-hidden rounded-[14px] border border-line bg-white shadow-[0_20px_50px_rgb(28_35_36/18%)]" role="dialog" aria-modal="true" aria-labelledby="ai-history-title">
 				<div className="flex items-start justify-between gap-4 border-b border-line p-5">
-					<div><p className="text-[11px] font-bold tracking-widest text-muted uppercase">AI history</p><h2 id="ai-history-title" className="mt-1 font-display text-[20px] tracking-[-0.03em]">{title}</h2></div>
+					<div><h2 id="ai-history-title" className="font-display text-[20px] tracking-[-0.03em]">{title}</h2></div>
 					<div className="flex items-center gap-3">
 						{item.kind === 'bulk_run' && picked && <button className="rounded-lg px-2 py-1 text-xs font-bold text-blue" type="button" onClick={() => setPicked(null)}>← Back to run</button>}
 						<button className="rounded-lg px-2 py-1 text-xs font-bold text-blue focus-visible:outline-[3px] focus-visible:outline-blue-ring" type="button" onClick={onClose}>Close</button>

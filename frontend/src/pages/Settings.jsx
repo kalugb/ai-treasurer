@@ -71,7 +71,7 @@ export default function Settings() {
 	return (
 		<>
 			<header className="mb-9 flex items-end justify-between gap-6 max-[820px]:flex-col max-[820px]:items-start">
-				<div><p className="mb-2.5 text-[11px] font-bold tracking-widest uppercase text-muted">Workspace preferences</p><h1 className="font-display text-[clamp(28px,3vw,42px)] leading-[1.08] tracking-tighter text-ink">Settings</h1><p className="mt-3 text-[13px] leading-[1.55] text-muted">Make AI Treasurer work the way you do.</p></div>
+				<div><h1 className="font-display text-[clamp(28px,3vw,42px)] leading-[1.08] tracking-tighter text-ink">Settings</h1></div>
 			</header>
 			{loadError && <p className="mb-3.5 rounded-lg bg-red-soft px-3.5 py-2.5 text-[13px] text-red" role="alert">{loadError}</p>}
 			<section className="grid grid-cols-2 gap-3.5 max-[820px]:grid-cols-1">

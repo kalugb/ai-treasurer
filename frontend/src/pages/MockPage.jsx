@@ -4,7 +4,7 @@ import { button } from '../components/button'
 
 export default function MockPage({ type }) {
 	const receipts = []
-	const pages = { insights: { eyebrow: 'AI / Insights', title: 'Make sense of your money.', description: 'Personalized observations from your mock financial records.', heading: 'Recent insights', items: [['Subscriptions', 'You have 4 recurring subscriptions totaling RM87.20 this month.', 'Review'], ['Travel', 'Travel is your largest category so far, at 31% of total spending.', 'Explore'], ['Receipts', '12 receipts are waiting for a quick review.', 'Review']] }, receipts: { eyebrow: 'Finance / Receipts', title: 'Your receipt records.', description: 'Add, review, and organize the purchases in your workspace.', heading: 'All receipts', items: receipts.map(([date, merchant, category, amount, status]) => [merchant, `${date} · ${category} · ${amount}`, status]) }, summaries: { eyebrow: 'Finance / Summaries', title: 'Your financial summaries.', description: 'A simple view of where your money is going.', heading: 'March 2025', items: [['Total spending', 'RM2,847.62 across 38 captured receipts.', 'On track'], ['Top category', 'Travel · RM882.40 this month.', '31%'], ['Budget remaining', 'RM1,352.38 available for the rest of March.', '32%']] } }
+	const pages = { insights: { title: 'Make sense of your money.', heading: 'Recent insights', items: [['Subscriptions', 'You have 4 recurring subscriptions totaling RM87.20 this month.', 'Review'], ['Travel', 'Travel is your largest category so far, at 31% of total spending.', 'Explore'], ['Receipts', '12 receipts are waiting for a quick review.', 'Review']] }, receipts: { title: 'Your receipt records.', heading: 'All receipts', items: receipts.map(([date, merchant, category, amount, status]) => [merchant, `${date} · ${category} · ${amount}`, status]) }, summaries: { title: 'Your financial summaries.', heading: 'March 2025', items: [['Total spending', 'RM2,847.62 across 38 captured receipts.', 'On track'], ['Top category', 'Travel · RM882.40 this month.', '31%'], ['Budget remaining', 'RM1,352.38 available for the rest of March.', '32%']] } }
 	const page = pages[type]
 	const icon = type === 'receipts' ? 'receipt' : type === 'summaries' ? 'summary' : 'insight'
 	const [items, setItems] = useState(page.items)
@@ -34,7 +34,7 @@ export default function MockPage({ type }) {
 	return (
 		<>
 			<header className="mb-9 flex items-end justify-between gap-6 max-[820px]:flex-col max-[820px]:items-start">
-				<div><p className="mb-2.5 text-[11px] font-bold tracking-widest uppercase text-muted">{page.eyebrow}</p><h1 className="font-display text-[clamp(28px,3vw,42px)] leading-[1.08] tracking-tighter text-ink">{page.title}</h1><p className="mt-3 text-[13px] leading-[1.55] text-muted">{page.description}</p></div>
+				<div><h1 className="font-display text-[clamp(28px,3vw,42px)] leading-[1.08] tracking-tighter text-ink">{page.title}</h1></div>
 				{isManagedPage ? (
 					<button className={button.primary} onClick={addItem}>
 						<Icon name="plus" size={16} />

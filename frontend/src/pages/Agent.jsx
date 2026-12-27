@@ -313,7 +313,7 @@ export default function Agent() {
 						<div>
 							<h1 className="font-display text-[18px] tracking-[-0.03em] text-ink">AI Treasurer</h1>
 							<p className="mt-0.5 text-[12px] text-green">
-								{pending ? 'Working on your request…' : 'Online · Your financial co-pilot'}
+								{pending ? 'Working on your request…' : 'Online'}
 							</p>
 						</div>
 					</div>
@@ -323,7 +323,6 @@ export default function Agent() {
 					<div className="mx-auto w-full max-w-205 py-8">
 						{messages.length === 0 && !pending && (
 							<div className="mb-5 px-1 text-center">
-								<p className="text-[12px] font-bold tracking-widest text-muted uppercase">Financial assistant</p>
 								<BlurText className="mt-2 block font-display text-[clamp(26px,4vw,38px)] tracking-tighter text-ink" text="How can I help today?" />
 							</div>
 						)}

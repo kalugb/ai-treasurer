@@ -21,11 +21,7 @@ export default function CashFlow({ goTo }) {
 		<>
 			<header className="mb-6 flex items-end justify-between gap-6 max-[820px]:flex-col max-[820px]:items-start">
 				<div>
-					<p className="mb-2.5 text-[11px] font-bold tracking-widest uppercase text-muted">Finance / Cash flow</p>
 					<h1 className="font-display text-[clamp(28px,3vw,42px)] leading-[1.08] tracking-tighter text-ink">Cash flow</h1>
-					<p className="mt-3 text-[13px] leading-[1.55] text-muted">
-						{organization ? `Cash in and reimbursements for ${organization.orgName ?? organization.name}.` : 'Cash flow appears after you choose an organization.'}
-					</p>
 				</div>
 			</header>
 

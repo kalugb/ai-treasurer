@@ -52,7 +52,7 @@ function CompareModal({ receipt, teamName, dup, onClose, children }) {
 		<div className="fixed inset-0 z-30 grid place-items-center bg-[rgb(28_35_36/45%)] p-5" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && onClose()}>
 			<div className="flex max-h-[94vh] w-[min(100%,1180px)] flex-col overflow-hidden rounded-[14px] border border-line bg-white shadow-[0_20px_50px_rgb(28_35_36/18%)]" role="dialog" aria-modal="true" aria-labelledby="compare-title">
 				<div className="flex items-start justify-between gap-4 border-b border-line p-5">
-					<div><p className="text-[11px] font-bold tracking-widest text-muted uppercase">Possible duplicate</p><h2 id="compare-title" className="mt-1 font-display text-[20px] tracking-[-0.03em]">Compare the two receipts</h2><p className="mt-1.5 text-xs text-muted">Both files are byte-for-byte identical. The older one is treated as the original.</p></div>
+					<div><h2 id="compare-title" className="font-display text-[20px] tracking-[-0.03em]">Compare the two receipts</h2><p className="mt-1.5 text-xs text-muted">Both files are byte-for-byte identical. The older one is treated as the original.</p></div>
 					<button className="rounded-lg px-2 py-1 text-xs font-bold text-blue focus-visible:outline-[3px] focus-visible:outline-blue-ring" type="button" onClick={onClose}>Close</button>
 				</div>
 				<div className="grid min-h-0 flex-1 grid-cols-1 gap-5 overflow-y-auto p-5 min-[820px]:grid-cols-2">

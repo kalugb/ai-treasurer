@@ -19,7 +19,7 @@ export default function BulkReviewModal() {
 		<div className="fixed inset-0 z-40 grid place-items-center bg-[rgb(28_35_36/38%)] p-5" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && close()}>
 			<div className="flex max-h-[92vh] w-[min(100%,1100px)] flex-col overflow-hidden rounded-[14px] border border-line bg-white shadow-[0_20px_50px_rgb(28_35_36/18%)]" role="dialog" aria-modal="true" aria-labelledby="bulk-review-title">
 				<div className="flex items-start justify-between gap-4 border-b border-line p-5">
-					<div><p className="text-[11px] font-bold tracking-widest text-muted uppercase">Filled by AI · review</p><h2 id="bulk-review-title" className="mt-1 font-display text-[20px] tracking-[-0.03em]">{receipt.label || receipt.filename}</h2></div>
+					<div><p className="text-xs font-bold text-muted">Filled by AI, please review</p><h2 id="bulk-review-title" className="mt-1 font-display text-[20px] tracking-[-0.03em]">{receipt.label || receipt.filename}</h2></div>
 					<div className="flex items-center gap-3"><span className="text-xs font-bold text-muted">{reviewIndex + 1} / {total}</span><button className="rounded-lg px-2 py-1 text-xs font-bold text-blue focus-visible:outline-[3px] focus-visible:outline-blue-ring" type="button" onClick={close}>Close</button></div>
 				</div>
 				<ReceiptEditor key={receipt.id} receipt={receipt} readOnly={readOnly} onSave={(patch) => saveReviewed(receipt.googleDriveFileId, patch)} onScan={() => receiptsAPI.scan(report.teamId, receipt.googleDriveFileId, { ownerId: report.ownerId })}>

@@ -14,7 +14,6 @@ const th = 'pb-3 pr-3 pl-0 text-left text-[10px] font-bold tracking-[0.06em] upp
 const td = 'border-t border-line py-3.25 pr-3 pl-0 text-muted'
 const money = (n) => `${n < 0 ? '-' : ''}RM${Math.abs(n ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 const percent = (spent, budget) => (budget ? Math.round((spent / budget) * 100) : 0)
-const today = new Date().toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
 // last overview per org, kept for this tab only (memory, not storage): shown at once on return, then refreshed
 const lastOverview = new Map()
 
@@ -61,9 +60,8 @@ export default function Dashboard({ goTo }) {
 	const header = (
 		<header className="mb-9 flex items-end justify-between gap-6 max-[820px]:flex-col max-[820px]:items-start">
 			<div>
-				<p className="mb-2.5 text-[11px] font-bold tracking-widest uppercase text-muted">{today}</p>
 				<h1 className="font-display text-[clamp(28px,3vw,42px)] leading-[1.08] tracking-tighter text-ink">{orgName ? `${orgName} overview` : 'Financial overview'}</h1>
-				<p className="mt-3 text-[13px] leading-[1.55] text-muted">{orgName ? 'Budgets, cash and what needs your attention.' : 'Your financial snapshot appears after you choose an organization.'}{status && <span className="ml-2 text-xs" role="status">{status}</span>}</p>
+				{status && <p className="mt-3 text-xs text-muted" role="status">{status}</p>}
 			</div>
 			{orgName && <button className={button.primary} onClick={() => goTo('agent')}><Icon name="spark" size={16} /> Ask AI Agent</button>}
 		</header>

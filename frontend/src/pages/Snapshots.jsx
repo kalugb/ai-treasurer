@@ -87,9 +87,7 @@ export default function Snapshots({ goTo, onView }) {
 		<>
 			<header className="mb-9 flex items-end justify-between gap-6 max-[820px]:flex-col max-[820px]:items-start">
 				<div>
-					<p className="mb-2.5 text-[11px] font-bold tracking-widest uppercase text-muted">Snapshots / Management</p>
-					<h1 className="font-display text-[clamp(28px,3vw,42px)] leading-[1.08] tracking-tighter text-ink">Snapshot management.</h1>
-					<p className="mt-3 text-[13px] leading-[1.55] text-muted">Save the state of your organization's teams, receipts, reimbursements and cash in, then view the whole app as it was (read-only).</p>
+					<h1 className="font-display text-[clamp(28px,3vw,42px)] leading-[1.08] tracking-tighter text-ink">Snapshot management</h1>
 				</div>
 				{orgId && !readOnly && <button className={button.primary} onClick={openCreate}><Icon name="plus" size={16} /> Create snapshot</button>}
 			</header>

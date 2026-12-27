@@ -81,10 +81,6 @@ function Showcase() {
 				</div>
 			</div>
 
-			<div className="relative max-w-[38ch]">
-				<p className="font-display text-2xl font-extrabold leading-tight">Every receipt, budget and payout in one place.</p>
-				<p className="mt-2 text-[13px] leading-relaxed text-white/70">Sync Google Drive, track each team's spending and let the AI agent handle the paperwork.</p>
-			</div>
 		</aside>
 	)
 }
@@ -136,8 +132,8 @@ export default function Login() {
 	const set = (key) => (event) => setForm((f) => ({ ...f, [key]: event.target.value }))
 
 	const titles = {
-		signin: ['Sign in to your account', 'Welcome back. Pick up where you left off.'],
-		signup: ['Create your account', 'Start tracking every team budget in minutes.'],
+		signin: ['Sign in to your account', ''],
+		signup: ['Create your account', ''],
 		verify: ['Check your email', `We sent a 6-digit code to ${form.email}. It expires in 10 minutes.`],
 		forgot: ['Reset your password', "Enter your account email and we'll send you a code."],
 		reset: ['Choose a new password', `Enter the code we sent to ${form.email} and your new password.`],
@@ -224,7 +220,7 @@ export default function Login() {
 					</div>
 
 					<h1 key={`title-${mode}`} className={`${enterClass} font-display text-[22px] font-extrabold text-ink`} style={enter}>{title}</h1>
-					<p key={`sub-${mode}`} className={`${enterClass} mt-1.5 text-[13px] text-muted`} style={enter}>{subtitle}</p>
+					{subtitle && <p key={`sub-${mode}`} className={`${enterClass} mt-1.5 text-[13px] text-muted`} style={enter}>{subtitle}</p>}
 
 					{tabbed && (
 						<div className="mt-6 mb-5 flex gap-1 rounded-lg bg-paper p-1" role="tablist" aria-label="Account">

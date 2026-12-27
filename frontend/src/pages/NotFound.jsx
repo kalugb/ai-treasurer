@@ -10,7 +10,6 @@ export default function NotFound({ goTo }) {
 				<div className="absolute top-1/2 left-1/2 size-[min(40vw,320px)] -translate-x-1/2 -translate-y-1/2 rounded-full border border-brown/10 motion-reduce:animate-none animate-[spin_24s_linear_infinite_reverse]" />
 			</div>
 			<div className="relative z-1 px-6">
-				<p className="text-[11px] font-bold tracking-widest text-muted uppercase">Error 404</p>
 				<div className="relative mt-4">
 					<span className="pointer-events-none block select-none font-display text-[clamp(104px,21vw,220px)] font-extrabold leading-[0.72] tracking-[-0.14em] text-blue/10" aria-hidden="true">404</span>
 					<h1 className="relative mt-7 font-display text-[clamp(36px,6vw,64px)] leading-none tracking-[-0.07em] text-ink">Page not found</h1>

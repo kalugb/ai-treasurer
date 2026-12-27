@@ -56,9 +56,7 @@ export default function AIHistory({ goTo }) {
 		<>
 			<header className="mb-9 flex items-end justify-between gap-6 max-[820px]:flex-col max-[820px]:items-start">
 				<div>
-					<p className="mb-2.5 text-[11px] font-bold tracking-widest uppercase text-muted">AI / History</p>
-					<h1 className="font-display text-[clamp(28px,3vw,42px)] leading-[1.08] tracking-tighter text-ink">AI Scan Usage History.</h1>
-					<p className="mt-3 text-[13px] leading-[1.55] text-muted">Every receipt scan and "fill all with AI" run. Entries are kept for 14 days. Open one to see the receipt and what the AI answered.</p>
+					<h1 className="font-display text-[clamp(28px,3vw,42px)] leading-[1.08] tracking-tighter text-ink">AI Scan Usage History</h1>
 				</div>
 				{orgId && <button className={button.secondary} type="button" onClick={load}><Icon name="sync" size={15} /> Refresh</button>}
 			</header>
