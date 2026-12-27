@@ -6,7 +6,7 @@ import { useAuth } from '../context/auth'
 import { fieldRequired } from '../components/fieldMarks'
 import { orgsAPI } from '../api/orgs'
 import JoinOrgModal from '../components/JoinOrgModal'
-import OrgManageModal from '../components/OrgManageModal'
+import OrgManage from './OrgManage'
 import { clearOrgAccessCache } from '../hooks/useOrgAccess'
 
 function DeleteOrgModal({ org, ownerId, onClose, onDelete }) {
@@ -242,6 +242,8 @@ export default function Organization({ selectedId = null, onSelect }) {
 		}
 	}
 
+	if (managing) return <OrgManage org={managing} me={{ userKey }} onBack={() => setManaging(null)} onPendingChange={updatePending} />
+
 	return (
 		<>
 			{toast && <div className="fixed top-5 left-1/2 z-30 flex w-[min(100%-2.5rem,520px)] -translate-x-1/2 items-start gap-3 rounded-xl border bg-white p-4 shadow-lg" role="status" aria-live="polite"><span className={`grid size-8 shrink-0 place-items-center rounded-lg ${toast.type === 'success' ? 'bg-green-soft text-green' : 'bg-red-50 text-red-600'}`}><Icon name={toast.type === 'success' ? 'check' : 'close'} size={16} /></span><p className="flex-1 pt-1 text-sm text-ink">{toast.message}</p><button className="rounded-md px-1 text-muted hover:text-ink focus-visible:outline-[3px] focus-visible:outline-blue-ring" type="button" onClick={() => setToast(null)} aria-label="Dismiss notification"><Icon name="close" size={16} /></button></div>}
@@ -261,7 +263,6 @@ export default function Organization({ selectedId = null, onSelect }) {
 			</section>
 			{myRequests.length > 0 && <section className="mt-5 grid gap-3 rounded-[14px] border border-line bg-white p-5.5 max-[560px]:p-4"><h2 className="font-display text-[17px] tracking-[-0.03em]">Your join requests</h2>{myRequests.map((r) => <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3 text-[13px]" key={r.id}><span><strong>{r.orgName || 'Organization'}</strong><small className="ml-2 text-xs text-muted">{new Date(r.createdAt).toLocaleDateString()}</small></span><span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${r.status === 'approved' ? 'bg-green-soft text-green' : r.status === 'rejected' ? 'bg-red-50 text-red-700' : 'bg-blue-soft text-blue'}`}>{r.status === 'rejected' && r.cooldownUntil && new Date(r.cooldownUntil) > new Date() ? `Declined, ask again after ${new Date(r.cooldownUntil).toLocaleString()}` : r.status}</span></div>)}</section>}
 			{showJoin && <JoinOrgModal onClose={() => setShowJoin(false)} onRequested={loadMyRequests} />}
-			{managing && <OrgManageModal org={managing} me={{ userKey }} onClose={() => setManaging(null)} onPendingChange={updatePending} />}
 			{showModal && <div className="fixed inset-0 z-20 grid place-items-center bg-[rgb(28_35_36/38%)] p-5" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && closeModal()}><div className="max-h-full w-[min(100%,480px)] overflow-y-auto rounded-[14px] border border-line bg-white p-6 shadow-[0_20px_50px_rgb(28_35_36/18%)]" role="dialog" aria-modal="true" aria-labelledby="organization-modal-title"><div className="mb-6 flex items-start justify-between gap-4"><div><h2 id="organization-modal-title" className="font-display text-[20px] tracking-[-0.03em]">{editingId === null ? 'Add organization' : 'Edit organization'}</h2><p className="mt-1.5 text-[13px] leading-6 text-muted">Give this organization a clear, recognizable name.</p></div><button className="rounded-lg px-2 py-1 text-xs font-bold text-blue focus-visible:outline-[3px] focus-visible:outline-blue-ring" type="button" onClick={closeModal}>Close</button></div><form className="grid gap-5" onSubmit={save}><label className="grid gap-2 text-xs font-bold text-ink"><span>Organization name {fieldRequired}</span><input className="h-10 w-full rounded-lg border border-line bg-paper px-3 text-[13px] text-ink outline-none focus:border-blue focus:shadow-[0_0_0_3px_var(--color-blue-ring)]" value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Acme Inc." autoFocus disabled={saving} /></label><div className="flex gap-2 border-t border-line pt-5"><button className={button.primary} type="submit" disabled={saving}>{saving ? 'Saving…' : editingId === null ? 'Create organization' : 'Save changes'}</button><button className={button.secondary} type="button" onClick={closeModal} disabled={saving}>Cancel</button></div></form></div></div>}
 			{deletingOrg && <DeleteOrgModal org={deletingOrg} ownerId={userKey} onClose={() => setDeletingOrg(null)} onDelete={(org) => remove(org.id)} />}
 		</>

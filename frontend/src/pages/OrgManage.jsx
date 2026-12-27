@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import Icon from './Icon'
-import { button } from './button'
+import Icon from '../components/Icon'
+import { button } from '../components/button'
 import { orgsAPI } from '../api/orgs'
 import { teamsAPI } from '../api/teams'
 
-// Owner/admin view of one organization: members and their permissions, join requests, invite code, audit log.
+// Owner/admin page for one organization: members and their permissions, join requests, invite code, audit log.
 // Which buttons show follows the caller's role; the server refuses anything else.
 const TABS = [['members', 'Members'], ['requests', 'Join requests'], ['code', 'Invite code'], ['audit', 'Audit log']]
 const ACTION_LABELS = {
@@ -75,7 +75,7 @@ function PermissionEditor({ member, teams, onSave, onCancel, busy }) {
   )
 }
 
-export default function OrgManageModal({ org, me, onClose, onPendingChange }) {
+export default function OrgManage({ org, me, onBack, onPendingChange }) {
   const [tab, setTab] = useState(org.pendingRequests > 0 ? 'requests' : 'members') // open where the work is
   const [members, setMembers] = useState([])
   const [requests, setRequests] = useState([])
@@ -101,12 +101,6 @@ export default function OrgManageModal({ org, me, onClose, onPendingChange }) {
   useEffect(() => {
     if (tab === 'audit') orgsAPI.audit(org.id).then(setAudit).catch(() => setAudit([]))
   }, [tab, org.id])
-  useEffect(() => {
-    const onKey = (event) => event.key === 'Escape' && onClose()
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [onClose])
-
   const act = async (work, success) => {
     setBusy(true); setMessage(null)
     try {
@@ -133,12 +127,15 @@ export default function OrgManageModal({ org, me, onClose, onPendingChange }) {
   }
 
   return (
-    <div className="fixed inset-0 z-30 grid place-items-center bg-[rgb(28_35_36/38%)] p-5" role="presentation" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="max-h-[90vh] w-[min(100%,820px)] overflow-y-auto rounded-[14px] border border-line bg-white p-6 shadow-[0_20px_50px_rgb(28_35_36/18%)]" role="dialog" aria-modal="true" aria-labelledby="manage-org-title">
-        <div className="mb-4 flex items-start justify-between gap-4">
-          <div><h2 id="manage-org-title" className="font-display text-[20px] tracking-[-0.03em]">{org.orgName}</h2><p className="mt-1 text-[13px] text-muted">Your role: {myRole}</p></div>
-          <button className="rounded-lg px-2 py-1 text-xs font-bold text-blue" type="button" onClick={onClose}>Close</button>
+    <>
+      <header className="mb-9 flex items-end justify-between gap-6 max-[820px]:flex-col max-[820px]:items-start">
+        <div>
+          <button className="mb-3 inline-flex items-center gap-1 text-xs font-bold text-blue hover:underline" type="button" onClick={onBack}>&larr; All organizations</button>
+          <h1 className="font-display text-[clamp(28px,3vw,42px)] leading-[1.08] tracking-tighter text-ink">{org.orgName}</h1>
+          <p className="mt-3 text-[13px] text-muted">Your role: {myRole}</p>
         </div>
+      </header>
+      <section className="min-h-90 rounded-[14px] border border-line bg-white p-5.5 max-[560px]:p-4">
         <div className="mb-4 flex gap-1 border-b border-line" role="tablist">
           {TABS.map(([id, label]) => <button key={id} role="tab" aria-selected={tab === id} className={`px-3 py-2 text-xs font-bold ${tab === id ? 'border-b-2 border-blue text-blue' : 'text-muted'}`} type="button" onClick={() => setTab(id)}>{label}{id === 'requests' && requests.length ? ` (${requests.length})` : ''}</button>)}
         </div>
@@ -203,7 +200,7 @@ export default function OrgManageModal({ org, me, onClose, onPendingChange }) {
             })}
           </div>
         )}
-      </div>
-    </div>
+      </section>
+    </>
   )
 }
