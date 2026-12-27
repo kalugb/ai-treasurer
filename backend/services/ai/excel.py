@@ -14,6 +14,8 @@ from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
+from services import currency
+
 SKILL_FILE = Path(__file__).parent / "skills" / "excel.md"
 MAX_SHEETS = 5
 MAX_ROWS = 2000
@@ -84,6 +86,12 @@ def load_guidance(path: Path = SKILL_FILE) -> str:
     return re.sub(r"```json\s*\{.*?\}\s*```", "", _read_skill(path), count=1, flags=re.S).strip()
 
 
+def with_currency(style: dict, code: str | None) -> dict:
+    """The house style with the user's currency symbol in the money format (only the default "RM" literal is swapped; a custom format is kept)."""
+    sym = currency.symbol(code)
+    return {**style, "moneyFormat": style["moneyFormat"].replace('"RM"', f'"{sym}"'), "symbol": sym}
+
+
 def safe_filename(title: str) -> str:
     name = re.sub(r"[^\w\s.-]", "", title or "").strip()[:80].strip(" .") or "Spreadsheet"
     return f"{name}.xlsx"
@@ -117,7 +125,7 @@ def _as_number(value):
         return value
     if isinstance(value, str):
         try:
-            return float(value.replace(",", "").replace("RM", "").strip())
+            return float(re.sub(r"[,\s]|RM|CA\$|[\$£]", "", value))
         except ValueError:
             return value
     return value
@@ -196,7 +204,7 @@ def build_workbook(title: str, sheets: list[dict], style: dict | None = None, ai
                     cell.value = value
                 else:
                     _write_text(cell, str(value))
-                shown = f"RM{value:,.2f}" if ci in money and isinstance(value, (int, float)) and not isinstance(value, bool) else str(value)
+                shown = f"{style.get('symbol', 'RM')}{value:,.2f}" if ci in money and isinstance(value, (int, float)) and not isinstance(value, bool) else str(value)
                 widths[ci] = max(widths[ci], len(shown))
 
         last_row = header_row + len(rows)
@@ -244,6 +252,8 @@ if __name__ == "__main__":
         p.write_text('```json\n{"headerFill": "00FF00"}\n```', encoding="utf-8")
         assert load_style(p)["headerFill"] == "00FF00"
     assert load_style()["moneyFormat"]  # the real skill file parses
+    assert with_currency(DEFAULT_STYLE, "USD")["moneyFormat"] == '"$"#,##0.00' and with_currency(DEFAULT_STYLE, None)["symbol"] == "RM"
+    assert _as_number("CA$1,200.50") == 1200.5 and _as_number("RM3") == 3.0 and _as_number("abc") == "abc"
 
     data = build_workbook("Games receipts", [{
         "name": "Receipts", "columns": ["Date", "Receipt", "Amount"],

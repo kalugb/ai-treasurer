@@ -12,7 +12,7 @@ from starlette.concurrency import run_in_threadpool
 
 from services.mongodb import mongodb_ops
 from services.org_access import MEMBERS_COLLECTION
-from services.users import current_owner_id, get_current_user
+from services.users import current_owner_id, get_current_user, get_or_create
 from services.supabase import supabase_ops
 from services.ai import attachments as attachments_svc
 from services.ai import excel
@@ -216,7 +216,11 @@ async def _run_agent(app, user_oid: ObjectId, conversation_oid: ObjectId, memory
             })
 
         made: list = []  # spreadsheets the Excel tools build during this run (see AgentContext.files)
-        output, tool_log = await llm.run_llm(model_input, history, {"owner_id": owner_id, "org_id": org_id, "files": made}, on_delta=on_delta, memories=memories)
+        try:
+            currency_code = (await run_in_threadpool(get_or_create, app.state.mongo, owner_id)).get("settings", {}).get("currency")
+        except Exception:  # best effort: the answer just uses the default currency
+            currency_code = None
+        output, tool_log = await llm.run_llm(model_input, history, {"owner_id": owner_id, "org_id": org_id, "currency": currency_code, "files": made}, on_delta=on_delta, memories=memories)
         tools = _aggregate_tools(tool_log)
         if not (output or "").strip() or _looks_like_tool_call(output):
             # the model ran out of budget, gave up, or printed a tool call as text: a made file still deserves

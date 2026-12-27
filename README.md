@@ -4,7 +4,7 @@
 
 Every receipt, budget and payout in one place, with an AI assistant that does the paperwork. Know where the money is, where it went, and who still needs to be paid back, without chasing spreadsheets, chat threads and shoebox receipts.
 
-*Amounts are shown in Malaysian Ringgit (RM). AI Treasurer is in active development.*
+*Amounts are shown in Malaysian Ringgit (RM) by default. Switch to US dollars, Canadian dollars or pounds in Settings and every screen, the AI assistant and Excel exports follow. AI Treasurer is in active development.*
 
 ---
 

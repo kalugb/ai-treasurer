@@ -8,6 +8,7 @@ import { orgsAPI } from '../api/orgs'
 import JoinOrgModal from '../components/JoinOrgModal'
 import OrgManage from './OrgManage'
 import { clearOrgAccessCache } from '../hooks/useOrgAccess'
+import { formatMoney as money } from '../api/money'
 
 function DeleteOrgModal({ org, ownerId, onClose, onDelete }) {
 	const field = 'grid gap-2 text-xs font-bold text-ink'
@@ -27,7 +28,6 @@ function DeleteOrgModal({ org, ownerId, onClose, onDelete }) {
 		return () => { cancelled = true }
 	}, [org.id, ownerId, attempt])
 
-	const money = (n) => `RM${(n ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 	const confirmDelete = async () => {
 		setDeleting(true)
 		try {

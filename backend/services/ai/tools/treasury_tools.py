@@ -25,6 +25,7 @@ class AgentContext:
     # owner_id is the string ownerId (pre-auth placeholder "1"); org_id scopes to the selected org.
     owner_id: str = ""
     org_id: str | None = None
+    currency: str = "MYR"  # the user's chosen currency code (symbol only, no conversion)
     # spreadsheets made by the Excel tools during THIS run, [{name, data, kind, rows}];
     # the agent router uploads and records them after the run (tools never write anything)
     files: list = field(default_factory=list)

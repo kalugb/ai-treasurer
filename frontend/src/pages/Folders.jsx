@@ -21,8 +21,9 @@ import { syncHelp } from '../components/explain'
 import { useOrgAccess } from '../hooks/useOrgAccess'
 import { useBulkScan } from '../context/bulkScan'
 import Modal from '../components/Modal'
+import { formatMoney as fmt } from '../api/money'
 
-const formatMoney = (amount) => amount == null ? '—' : `${amount < 0 ? '-' : ''}RM${Math.abs(amount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+const formatMoney = (amount) => amount == null ? '—' : fmt(amount)
 
 const readPreference = (key, allowed, fallback) => {
 	try {

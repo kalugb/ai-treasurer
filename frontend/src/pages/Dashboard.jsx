@@ -6,13 +6,13 @@ import { OrganizationRequiredEmptyState } from '../components/OrganizationContex
 import { useSelectedOrganization } from '../hooks/useSelectedOrganization'
 import { useSnapshotMode } from '../context/snapshotMode'
 import { useToast } from '../context/toast'
+import { formatMoney as money } from '../api/money'
 
 const card = 'min-h-37.5 rounded-[14px] border p-5.5 max-[820px]:min-h-auto max-[560px]:p-4'
 const panel = 'rounded-[14px] border border-line bg-white p-5.5 max-[560px]:p-4'
 const eyebrow = 'mb-2.5 block text-[11px] font-bold tracking-widest uppercase'
 const th = 'pb-3 pr-3 pl-0 text-left text-[10px] font-bold tracking-[0.06em] uppercase text-muted'
 const td = 'border-t border-line py-3.25 pr-3 pl-0 text-muted'
-const money = (n) => `${n < 0 ? '-' : ''}RM${Math.abs(n ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 const percent = (spent, budget) => (budget ? Math.round((spent / budget) * 100) : 0)
 // last overview per org, kept for this tab only (memory, not storage): shown at once on return, then refreshed
 const lastOverview = new Map()

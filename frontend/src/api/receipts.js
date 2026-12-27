@@ -1,4 +1,5 @@
 import { request, requestWithFile, API_BASE_URL, refreshSession } from './client'
+import { formatMoney } from './money'
 
 // Drive sync lists + reconciles the whole folder; allow generous time for large folders.
 export const SYNC_TIMEOUT_MS = 120000
@@ -91,7 +92,7 @@ export const fetchReceipts = (teamId, refresh = false) => receiptsAPI.getReceipt
 export const isUnset = (r) => r.source === 'google' && !r.amount && !isExcluded(r)
 export const receiptAmountText = (r) => isUnset(r)
 	? 'Amount not set'
-	: `RM${(r.amount ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+	: formatMoney(r.amount ?? 0)
 
 // sort: 'desc' | 'asc' by date, 'amount-desc' | 'amount-asc' by amount.
 // Receipts without a date, or without an amount set, always go last; amount ties fall back to newest first.

@@ -8,11 +8,11 @@ import AddReimbursementModal from '../components/AddReimbursementModal'
 import { button } from '../components/button'
 import { useToast } from '../context/toast'
 import { useSnapshotMode } from '../context/snapshotMode'
+import { formatMoney as money } from '../api/money'
 
 const card = 'min-h-37.5 rounded-[14px] border p-5.5 max-[820px]:min-h-auto max-[560px]:p-4'
 const th = 'pb-3 pr-3 pl-0 text-left text-[10px] font-bold tracking-[0.06em] uppercase text-muted'
 const td = 'border-t border-line py-3.25 pr-3 pl-0 text-muted'
-const money = (n) => `RM${n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 const EMPTY = { records: [], totals: { reimbursed: 0, notReimbursed: 0, reimbursedCount: 0, notReimbursedCount: 0 } }
 
 export default function Reimbursement({ organization }) {

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { authAPI } from '../api/auth'
 import { refreshSession, setSignedOutHandler } from '../api/client'
+import { setCurrency } from '../api/money'
 import { AuthContext } from './auth'
 
 const REFRESH_MARGIN = 60 // seconds before the access cookie expires that we renew it
@@ -15,6 +16,7 @@ export function AuthProvider({ children }) {
 
 	const signedIn = useCallback((body) => {
 		hadSession.current = true
+		setCurrency(body.user?.settings?.currency) // before the pages render, so their first paint has the right symbol
 		setState({ status: 'signedIn', user: body.user })
 		scheduleRef.current(body.expiresIn)
 	}, [])

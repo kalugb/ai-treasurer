@@ -17,6 +17,7 @@ from services.ai.load_models.load_groq import load_groq_llm
 from services.ai.tools.sample_tool import get_current_time, add_numbers, get_weather
 from services.ai.tools.web_search_tools import web_search
 from services.ai.tools.google_tools import search_drive_files, list_drive_folders, list_folder_contents
+from services import currency
 from services.ai.tools.treasury_tools import get_teams_overview, get_team_receipts, AgentContext
 from services.ai.tools.excel_tools import load_skill, generate_report, generate_spreadsheet
 
@@ -175,9 +176,10 @@ class LLMInference:
         # on_delta(text): optional async callback invoked per token chunk for live streaming.
         # Returns (response_text, tool_call_log) where tool_call_log is this call's tools only.
         chat_history = chat_history or []
+        cur = (context or {}).get("currency")
         sys_message = f"""
 You are a helpful assistant. Reply to user in a concise way. Use chat history if necessary.
-Amounts are in Malaysian Ringgit: write them as RM1,234.56, never with a dollar sign.
+Amounts are in {currency.name(cur)}: write them as {currency.symbol(cur)}1,234.56, always with that symbol.
 You can read the user's teams, budgets, and receipts with get_teams_overview and get_team_receipts
 (read-only; they are scoped to the user's own organization and cannot modify anything).
 When the user asks for a spreadsheet, Excel file, download or export, first call load_skill("excel") and follow it.

@@ -30,7 +30,7 @@ class SheetIn(BaseModel):
 
 def _add_file(ctx: AgentContext, title: str, sheets: list[dict], ai_made: bool, kind: str) -> str:
     try:
-        data = excel.build_workbook(title, sheets, excel.load_style(), ai_made=ai_made)
+        data = excel.build_workbook(title, sheets, excel.with_currency(excel.load_style(), ctx.currency), ai_made=ai_made)
     except ValueError as e:
         return f"Not created: {e}"
     name = excel.safe_filename(title)

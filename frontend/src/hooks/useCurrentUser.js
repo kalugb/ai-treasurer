@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { usersAPI } from '../api/users'
+import { setCurrency } from '../api/money'
 
 const USER_CHANGED_EVENT = 'ai-treasurer:user-changed'
 let lastUser = null // shared across components so the sidebar doesn't refetch on every page change
@@ -26,6 +27,7 @@ export function useCurrentUser() {
 
 export function dispatchUserChange(user) {
 	lastUser = user
+	setCurrency(user?.settings?.currency)
 	window.dispatchEvent(new CustomEvent(USER_CHANGED_EVENT, { detail: user }))
 }
 
