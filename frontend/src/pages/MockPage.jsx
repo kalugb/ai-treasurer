@@ -64,7 +64,7 @@ export default function MockPage({ type }) {
 										<span className="rounded-[20px] bg-brown-soft px-2.25 py-1.25 text-[10px] font-bold text-brown">{action}</span>
 										{type === 'receipts' && <button className="rounded-md border border-line bg-transparent px-1.75 py-1.25 text-[10px] font-bold text-blue hover:border-blue hover:bg-blue-soft" onClick={() => setSelectedItem(index)}>View</button>}
 										{type !== 'insights' && <button className="rounded-md border border-line bg-transparent px-1.75 py-1.25 text-[10px] font-bold text-blue hover:border-blue hover:bg-blue-soft" onClick={() => editItem(index)}>Edit</button>}
-										<button className="rounded-md border border-line bg-transparent px-1.75 py-1.25 text-[10px] font-bold text-brown hover:border-brown hover:bg-brown-soft" onClick={() => deleteItem(index)}>Delete</button>
+										<button className={button.dangerSm} onClick={() => deleteItem(index)}>Delete</button>
 									</span>
 								) : <span className="rounded-[20px] bg-brown-soft px-2.25 py-1.25 text-[10px] font-bold text-brown">{action}</span>}
 								{type === 'receipts' && selectedItem === index && <div className="mt-1 ml-11.5 grid basis-full gap-1 rounded-lg bg-paper p-3 text-xs text-muted"><strong className="text-ink">{label}</strong><span>{detail}</span><small className="text-[11px]">Mock receipt detail view · no backend connected</small></div>}

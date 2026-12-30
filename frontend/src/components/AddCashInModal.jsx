@@ -125,7 +125,7 @@ export default function AddCashInModal({ initial, onClose, onSave }) {
 							<div className="grid gap-2">
 								<ZoomableImage key={shownUrl} src={shownUrl} alt="Proof of cash in" className="h-64 w-full rounded-[7px] border border-line bg-paper" />
 								{initial?.hasImage && !file && (
-									<button className="w-fit border-0 bg-transparent p-0 text-xs font-bold text-red-600" type="button" onClick={() => setRemoveImage(true)}>Remove image</button>
+									<button className={`${button.dangerSm} w-fit`} type="button" onClick={() => setRemoveImage(true)}>Remove image</button>
 								)}
 							</div>
 						)}

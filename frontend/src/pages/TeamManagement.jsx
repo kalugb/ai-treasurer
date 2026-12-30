@@ -341,7 +341,7 @@ function DeleteModal({ team, organization, onClose, onDelete }) {
 				</label>
 				<div className="flex justify-end gap-2 border-t border-line pt-5">
 					<button className={button.secondary} type="button" onClick={onClose} disabled={deleting}>Cancel</button>
-					<button className="inline-flex min-h-10.5 items-center justify-center rounded-lg bg-red-600 px-4 text-[13px] font-bold text-white transition hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-40" type="button" disabled={!matches || !impact || deleting} onClick={confirmDelete}>{deleting ? 'Deleting…' : 'Delete team'}</button>
+					<button className={`${button.danger} disabled:cursor-not-allowed disabled:opacity-40`} type="button" disabled={!matches || !impact || deleting} onClick={confirmDelete}>{deleting ? 'Deleting…' : 'Delete team'}</button>
 				</div>
 			</div>
 		</Modal>
@@ -498,7 +498,7 @@ export default function TeamManagement() {
 								</div>
 								{!readOnly && <div className="flex gap-2">
 									<button className={button.secondary} type="button" onClick={() => { setEditingTeam(team); setShowForm(true) }}>Edit</button>
-									<button className="inline-flex min-h-10.5 items-center justify-center rounded-lg border border-red-200 px-3.75 text-[13px] font-bold text-red-600 transition hover:bg-red-50 focus-visible:outline-[3px] focus-visible:outline-blue-ring" type="button" onClick={() => setDeleteTeam(team)}>Delete</button>
+									<button className={button.danger} type="button" onClick={() => setDeleteTeam(team)}>Delete</button>
 								</div>}
 							</div>
 							<div className="mt-5 grid grid-cols-[1.2fr_1fr] gap-6 border-t border-line pt-5 max-[700px]:grid-cols-1">

@@ -139,7 +139,7 @@ export default function Snapshots({ goTo, onView }) {
 										{viewing?.id === s.id
 											? <span className="rounded-[20px] bg-blue-soft px-2.25 py-1.25 text-[10px] font-bold text-blue">Viewing</span>
 											: <button className={rowBtn} onClick={() => view(s.id)} disabled={opening !== null}>{opening === s.id ? 'Opening…' : 'View'}</button>}
-										{!readOnly && <button className="rounded-md border border-line bg-transparent px-1.75 py-1.25 text-[10px] font-bold text-brown hover:border-brown hover:bg-brown-soft" onClick={() => setDeleting(s)}>Delete</button>}
+										{!readOnly && <button className={button.dangerSm} onClick={() => setDeleting(s)}>Delete</button>}
 									</span>
 								</div>
 							))}

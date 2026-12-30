@@ -21,6 +21,7 @@ const ACTION_LABELS = {
   'ownership.transferred': 'Transferred ownership',
 }
 const cell = 'rounded-md border border-line bg-transparent px-2 py-1 text-[11px] font-bold text-blue hover:border-blue hover:bg-blue-soft disabled:opacity-40'
+const cellDanger = 'rounded-md border border-transparent bg-red-600 px-2 py-1 text-[11px] font-bold text-white hover:bg-red-700 disabled:opacity-40' // Remove buttons, same red as button.danger
 const cellActive = 'rounded-md border border-blue bg-blue px-2 py-1 text-[11px] font-bold text-white disabled:opacity-40' // the button of the open permission panel
 const when = (value) => (value ? new Date(value).toLocaleString() : '')
 const errorText = (error, fallback) => error?.response?.data?.detail || fallback
@@ -206,7 +207,7 @@ export default function OrgManage({ org, me, onBack, onPendingChange, onRename }
                       {m.role === 'member' && <button className={editing === m.userId ? cellActive : cell} type="button" disabled={busy} aria-expanded={editing === m.userId} onClick={() => setEditing(editing === m.userId ? null : m.userId)}>Permissions</button>}
                       {isOwner && m.role === 'member' && <button className={cell} type="button" disabled={busy} onClick={() => act(() => orgsAPI.updateMember(org.id, m.userId, { role: 'admin' }), `${m.displayName} is now an admin.`)}>Make admin</button>}
                       {isOwner && m.role === 'admin' && <button className={cell} type="button" disabled={busy} onClick={() => act(() => orgsAPI.updateMember(org.id, m.userId, { role: 'member' }), `${m.displayName} is now a member.`)}>Make member</button>}
-                      <button className={`${cell} text-brown`} type="button" disabled={busy} onClick={() => window.confirm(`Remove ${m.displayName} from ${org.orgName}?`) && act(() => orgsAPI.removeMember(org.id, m.userId), `${m.displayName} was removed.`)}>Remove</button>
+                      <button className={cellDanger} type="button" disabled={busy} onClick={() => window.confirm(`Remove ${m.displayName} from ${org.orgName}?`) && act(() => orgsAPI.removeMember(org.id, m.userId), `${m.displayName} was removed.`)}>Remove</button>
                     </span>
                   )}
                 </div>
