@@ -34,7 +34,7 @@ function GoogleMark() {
 
 function BrandMark({ className = '' }) {
 	return (
-		<span className={`grid size-8 place-items-center rounded-[9px] ${className}`}><Icon name="spark" size={18} /></span>
+		<span className={`grid size-8 place-items-center rounded-[9px] ${className}`}><Icon name="brand" size={18} /></span>
 	)
 }
 

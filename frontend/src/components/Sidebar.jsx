@@ -57,7 +57,7 @@ export default function Sidebar({ page, setPage }) {
 		<div className="sticky top-0 h-svh w-(--sidebar-width) max-w-[50%] min-w-55 shrink-0 max-[560px]:w-14.5 max-[560px]:min-w-14.5">
 			<aside className="flex h-full w-full flex-col overflow-hidden border-r border-line bg-sidebar pt-7 pr-3.5 pb-4.5 pl-3.5 transition-[width] duration-150 ease-out max-[560px]:px-2">
 				<div className="flex shrink-0 items-center gap-2.5 px-2.5 pb-8 font-display text-base font-extrabold whitespace-nowrap text-ink max-[560px]:px-1.5 max-[560px]:pb-7">
-					<span className="grid size-7.5 shrink-0 place-items-center rounded-[9px] bg-blue text-white"><Icon name="spark" size={17} /></span>
+					<span className="grid size-7.5 shrink-0 place-items-center rounded-[9px] bg-blue text-white"><Icon name="brand" size={17} /></span>
 					<span className="shrink-0 max-[560px]:hidden">AI Treasurer</span>
 				</div>
 
