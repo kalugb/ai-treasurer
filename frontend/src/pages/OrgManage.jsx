@@ -3,10 +3,12 @@ import Icon from '../components/Icon'
 import { button } from '../components/button'
 import { orgsAPI } from '../api/orgs'
 import { teamsAPI } from '../api/teams'
+import { organizationAPI } from '../api/organization'
+import { fieldRequired } from '../components/fieldMarks'
 
 // Owner/admin page for one organization: members and their permissions, join requests, invite code, audit log.
 // Which buttons show follows the caller's role; the server refuses anything else.
-const TABS = [['members', 'Members'], ['requests', 'Join requests'], ['code', 'Invite code'], ['audit', 'Audit log']]
+const TABS = [['details', 'Details'], ['members', 'Members'], ['requests', 'Join requests'], ['code', 'Invite code'], ['audit', 'Audit log']]
 const ACTION_LABELS = {
   'invite_code.regenerated': 'Regenerated the invite code',
   'join_request.approved': 'Approved a join request',
@@ -75,14 +77,15 @@ function PermissionEditor({ member, teams, onSave, onCancel, busy }) {
   )
 }
 
-export default function OrgManage({ org, me, onBack, onPendingChange }) {
-  const [tab, setTab] = useState(org.pendingRequests > 0 ? 'requests' : 'members') // open where the work is
+export default function OrgManage({ org, me, onBack, onPendingChange, onRename }) {
+  const [tab, setTab] = useState(org.pendingRequests > 0 ? 'requests' : 'details') // open where the work is
   const [members, setMembers] = useState([])
   const [requests, setRequests] = useState([])
   const [code, setCode] = useState(null)
   const [audit, setAudit] = useState([])
   const [teams, setTeams] = useState([])
   const [editing, setEditing] = useState(null)
+  const [name, setName] = useState(org.orgName)
   const [message, setMessage] = useState(null)
   const [busy, setBusy] = useState(false)
   const myRole = org.role
@@ -114,6 +117,20 @@ export default function OrgManage({ org, me, onBack, onPendingChange }) {
     }
   }
 
+  const rename = async (event) => {
+    event.preventDefault()
+    setBusy(true); setMessage(null)
+    try {
+      const updated = await organizationAPI.updateOrganization(org.id, { orgName: name.trim() })
+      onRename?.(updated)
+      setMessage({ text: 'Organization name updated.' })
+    } catch (error) {
+      setMessage({ error: true, text: errorText(error, 'Could not rename the organization.') })
+    } finally {
+      setBusy(false)
+    }
+  }
+
   const canTouch = (target) => target.userId !== me.userKey && (isOwner ? target.role !== 'owner' : target.role === 'member')
 
   const summary = (m) => {
@@ -140,6 +157,15 @@ export default function OrgManage({ org, me, onBack, onPendingChange }) {
           {TABS.map(([id, label]) => <button key={id} role="tab" aria-selected={tab === id} className={`px-3 py-2 text-xs font-bold ${tab === id ? 'border-b-2 border-blue text-blue' : 'text-muted'}`} type="button" onClick={() => setTab(id)}>{label}{id === 'requests' && requests.length ? ` (${requests.length})` : ''}</button>)}
         </div>
         {message && <p className={`mb-3 rounded-lg px-3 py-2 text-xs font-bold ${message.error ? 'bg-red-50 text-red-700' : 'bg-green-soft text-green'}`} role="status">{message.text}</p>}
+
+        {tab === 'details' && (
+          <form className="grid max-w-md gap-4" onSubmit={rename}>
+            <label className="grid gap-2 text-xs font-bold text-ink"><span>Organization name {fieldRequired}</span>
+              <input className="h-10 w-full rounded-lg border border-line bg-paper px-3 text-[13px] text-ink outline-none focus:border-blue focus:shadow-[0_0_0_3px_var(--color-blue-ring)]" value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Acme Inc." maxLength={100} disabled={busy} />
+            </label>
+            <div><button className={button.primary} type="submit" disabled={busy || !name.trim() || name.trim() === org.orgName}>Save changes</button></div>
+          </form>
+        )}
 
         {tab === 'members' && (
           <div className="grid">

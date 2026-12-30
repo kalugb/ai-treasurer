@@ -92,7 +92,6 @@ export default function Organization({ selectedId = null, onSelect }) {
 	const [myRequests, setMyRequests] = useState([])
 	const [organizations, setOrganizations] = useState([])
 	const [name, setName] = useState('')
-	const [editingId, setEditingId] = useState(null)
 	const [showModal, setShowModal] = useState(false)
 	const [toast, setToast] = useState(null)
 	const [loading, setLoading] = useState(true)
@@ -170,7 +169,7 @@ export default function Organization({ selectedId = null, onSelect }) {
 			setToast({ type: 'error', message: 'Organization creation failed. Enter an organization name.' })
 			return
 		}
-		if (organizations.some((org) => org.id !== editingId && org.orgName.toLowerCase() === value.toLowerCase())) {
+		if (organizations.some((org) => org.orgName.toLowerCase() === value.toLowerCase())) {
 			setToast({ type: 'error', message: `Organization ${value} creation failed. That name already exists.` })
 			return
 		}
@@ -178,20 +177,10 @@ export default function Organization({ selectedId = null, onSelect }) {
 		try {
 			const ownerId = ownerIdRef.current ?? userKey
 			ownerIdRef.current = ownerId
-			if (editingId === null) {
-				const created = await organizationAPI.createOrganization({ orgName: value, ownerId })
-				setOrganizations((cur) => [...cur, { id: created.id, orgName: created.orgName, createdAt: created.createdAt, ownerId: created.ownerId, role: created.role, permissions: created.permissions }])
-				setToast({ type: 'success', message: `Organization ${value} is created successfully.` })
-			} else {
-				const updated = await organizationAPI.updateOrganization(editingId, { orgName: value })
-				setOrganizations((cur) => cur.map((org) => org.id === editingId ? { ...org, orgName: updated.orgName } : org))
-				if (selectedId === editingId && onSelect) {
-					onSelect({ id: updated.id, orgName: updated.orgName, createdAt: updated.createdAt, ownerId: updated.ownerId })
-				}
-				setToast({ type: 'success', message: `Organization ${value} is updated successfully.` })
-			}
+			const created = await organizationAPI.createOrganization({ orgName: value, ownerId })
+			setOrganizations((cur) => [...cur, { id: created.id, orgName: created.orgName, createdAt: created.createdAt, ownerId: created.ownerId, role: created.role, permissions: created.permissions }])
+			setToast({ type: 'success', message: `Organization ${value} is created successfully.` })
 			setName('')
-			setEditingId(null)
 			setShowModal(false)
 		} catch (error) {
 			const detail = error?.response?.data?.detail
@@ -205,17 +194,15 @@ export default function Organization({ selectedId = null, onSelect }) {
 		}
 	}
 
-	const edit = (id) => {
-		const org = organizations.find((o) => o.id === id)
-		setEditingId(id)
-		setName(org?.orgName ?? '')
-		setShowModal(true)
-	}
-
 	const closeModal = () => {
 		setShowModal(false)
-		setEditingId(null)
 		setName('')
+	}
+
+	const rename = (updated) => {
+		setOrganizations((cur) => cur.map((o) => o.id === updated.id ? { ...o, orgName: updated.orgName } : o))
+		setManaging((cur) => cur && cur.id === updated.id ? { ...cur, orgName: updated.orgName } : cur)
+		if (selectedId === updated.id && onSelect) onSelect({ id: updated.id, orgName: updated.orgName, createdAt: updated.createdAt, ownerId: updated.ownerId })
 	}
 
 	const select = (org) => {
@@ -231,10 +218,6 @@ export default function Organization({ selectedId = null, onSelect }) {
 			await organizationAPI.deleteOrganization(id)
 			setOrganizations((cur) => cur.filter((o) => o.id !== id))
 			if (selectedId === id && onSelect) onSelect(null)
-			if (editingId === id) {
-				setEditingId(null)
-				setName('')
-			}
 			setToast({ type: 'success', message: `Organization ${org?.orgName ?? ''} removed.` })
 		} catch (error) {
 			setToast({ type: 'error', message: error?.response?.data?.detail || 'Failed to remove organization.' })
@@ -243,7 +226,7 @@ export default function Organization({ selectedId = null, onSelect }) {
 		}
 	}
 
-	if (managing) return <OrgManage org={managing} me={{ userKey }} onBack={() => setManaging(null)} onPendingChange={updatePending} />
+	if (managing) return <OrgManage org={managing} me={{ userKey }} onBack={() => setManaging(null)} onPendingChange={updatePending} onRename={rename} />
 
 	return (
 		<>
@@ -258,13 +241,13 @@ export default function Organization({ selectedId = null, onSelect }) {
 					{loading ? <ListSkeleton rows={3} label="Loading organizations" /> : organizations.length ? organizations.map((org) => {
 						const created = formatCreatedAt(org.createdAt)
 						const isSelected = org.id === selectedId
-						return <div className={`flex items-center gap-3 border-t border-line py-4 ${isSelected ? 'rounded-lg bg-blue-soft/40 -mx-2 px-2' : ''}`} key={org.id}><span className="grid size-8.5 shrink-0 place-items-center rounded-lg bg-blue-soft text-blue"><Icon name="grid" size={16} /></span><span className="grid flex-1 gap-1.25"><strong className="flex items-center gap-2">{org.orgName}{org.role && <span className="rounded-full bg-blue-soft px-2 py-0.5 text-[10px] font-bold uppercase text-blue">{org.role}</span>}{isSelected && <span className="rounded-full bg-blue px-2 py-0.5 text-[10px] font-bold text-white">Selected</span>}</strong>{created && <small className="text-xs text-muted">Created {created}</small>}</span><span className="flex items-center gap-2"><button className={`rounded-md border px-1.75 py-1.25 text-[10px] font-bold ${isSelected ? 'border-blue bg-blue text-white' : 'border-line bg-transparent text-blue hover:border-blue hover:bg-blue-soft'}`} onClick={() => select(org)} disabled={isSelected} aria-pressed={isSelected}>{isSelected ? 'Selected' : 'Select'}</button><button className="rounded-md border border-line bg-transparent px-1.75 py-1.25 text-[10px] font-bold text-blue hover:border-blue hover:bg-blue-soft" onClick={() => edit(org.id)} hidden={!(org.role === 'owner' || org.role === 'admin')}>Edit</button>{(org.role === 'owner' || org.role === 'admin') && <button className="relative rounded-md border border-line bg-transparent px-1.75 py-1.25 text-[10px] font-bold text-blue hover:border-blue hover:bg-blue-soft" onClick={() => setManaging(org)} aria-label={org.pendingRequests ? `Manage, ${org.pendingRequests} pending join request${org.pendingRequests === 1 ? '' : 's'}` : 'Manage'} title={org.pendingRequests ? `${org.pendingRequests} pending join request${org.pendingRequests === 1 ? '' : 's'}` : undefined}>Manage{org.pendingRequests > 0 && <span className="absolute -top-2 -right-2 grid h-4.5 min-w-4.5 place-items-center rounded-full bg-red-600 px-1 text-[10px] leading-none font-bold text-white" aria-hidden="true">{org.pendingRequests > 9 ? '9+' : org.pendingRequests}</span>}</button>}{org.role === 'owner' ? <button className="rounded-md border border-line bg-transparent px-1.75 py-1.25 text-[10px] font-bold text-brown hover:border-brown hover:bg-brown-soft" onClick={() => setDeletingOrg(org)}>Remove</button> : <button className="rounded-md border border-line bg-transparent px-1.75 py-1.25 text-[10px] font-bold text-brown hover:border-brown hover:bg-brown-soft" onClick={() => leave(org)}>Leave</button>}</span></div>
+						return <div className={`flex items-center gap-3 border-t border-line py-4 ${isSelected ? 'rounded-lg bg-blue-soft/40 -mx-2 px-2' : ''}`} key={org.id}><span className="grid size-8.5 shrink-0 place-items-center rounded-lg bg-blue-soft text-blue"><Icon name="grid" size={16} /></span><span className="grid flex-1 gap-1.25"><strong className="flex items-center gap-2">{org.orgName}{org.role && <span className="rounded-full bg-blue-soft px-2 py-0.5 text-[10px] font-bold uppercase text-blue">{org.role}</span>}{isSelected && <span className="rounded-full bg-blue px-2 py-0.5 text-[10px] font-bold text-white">Selected</span>}</strong>{created && <small className="text-xs text-muted">Created {created}</small>}</span><span className="flex items-center gap-2"><button className={`rounded-md border px-1.75 py-1.25 text-[10px] font-bold ${isSelected ? 'border-blue bg-blue text-white' : 'border-line bg-transparent text-blue hover:border-blue hover:bg-blue-soft'}`} onClick={() => select(org)} disabled={isSelected} aria-pressed={isSelected}>{isSelected ? 'Selected' : 'Select'}</button>{(org.role === 'owner' || org.role === 'admin') && <button className="relative rounded-md border border-line bg-transparent px-1.75 py-1.25 text-[10px] font-bold text-blue hover:border-blue hover:bg-blue-soft" onClick={() => setManaging(org)} aria-label={org.pendingRequests ? `Manage, ${org.pendingRequests} pending join request${org.pendingRequests === 1 ? '' : 's'}` : 'Manage'} title={org.pendingRequests ? `${org.pendingRequests} pending join request${org.pendingRequests === 1 ? '' : 's'}` : undefined}>Manage{org.pendingRequests > 0 && <span className="absolute -top-2 -right-2 grid h-4.5 min-w-4.5 place-items-center rounded-full bg-red-600 px-1 text-[10px] leading-none font-bold text-white" aria-hidden="true">{org.pendingRequests > 9 ? '9+' : org.pendingRequests}</span>}</button>}{org.role === 'owner' ? <button className="rounded-md border border-line bg-transparent px-1.75 py-1.25 text-[10px] font-bold text-brown hover:border-brown hover:bg-brown-soft" onClick={() => setDeletingOrg(org)}>Remove</button> : <button className="rounded-md border border-line bg-transparent px-1.75 py-1.25 text-[10px] font-bold text-brown hover:border-brown hover:bg-brown-soft" onClick={() => leave(org)}>Leave</button>}</span></div>
 					}) : <div className="grid min-h-48 place-items-center p-8 text-center"><div><span className="mx-auto grid size-12 place-items-center rounded-2xl bg-blue-soft text-blue"><Icon name="grid" size={22} /></span><h3 className="mt-4 font-display text-[16px]">No organizations yet</h3><p className="mt-1 text-xs text-muted">Create your first organization to keep your finances separate.</p><button className={`${button.primary} mt-4`} type="button" onClick={() => setShowModal(true)}><Icon name="plus" size={16} /> Add organization</button></div></div>}
 				</div>
 			</section>
 			{myRequests.length > 0 && <section className="mt-5 grid gap-3 rounded-[14px] border border-line bg-white p-5.5 max-[560px]:p-4"><h2 className="font-display text-[17px] tracking-[-0.03em]">Your join requests</h2>{myRequests.map((r) => <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3 text-[13px]" key={r.id}><span><strong>{r.orgName || 'Organization'}</strong><small className="ml-2 text-xs text-muted">{new Date(r.createdAt).toLocaleDateString()}</small></span><span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${r.status === 'approved' ? 'bg-green-soft text-green' : r.status === 'rejected' ? 'bg-red-50 text-red-700' : 'bg-blue-soft text-blue'}`}>{r.status === 'rejected' && r.cooldownUntil && new Date(r.cooldownUntil) > new Date() ? `Declined, ask again after ${new Date(r.cooldownUntil).toLocaleString()}` : r.status}</span></div>)}</section>}
 			{showJoin && <JoinOrgModal onClose={() => setShowJoin(false)} onRequested={loadMyRequests} />}
-			{showModal && <div className="fixed inset-0 z-20 grid place-items-center bg-[rgb(28_35_36/38%)] p-5" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && closeModal()}><div className="max-h-full w-[min(100%,480px)] overflow-y-auto rounded-[14px] border border-line bg-white p-6 shadow-[0_20px_50px_rgb(28_35_36/18%)]" role="dialog" aria-modal="true" aria-labelledby="organization-modal-title"><div className="mb-6 flex items-start justify-between gap-4"><div><h2 id="organization-modal-title" className="font-display text-[20px] tracking-[-0.03em]">{editingId === null ? 'Add organization' : 'Edit organization'}</h2><p className="mt-1.5 text-[13px] leading-6 text-muted">Give this organization a clear, recognizable name.</p></div><button className="rounded-lg px-2 py-1 text-xs font-bold text-blue focus-visible:outline-[3px] focus-visible:outline-blue-ring" type="button" onClick={closeModal}>Close</button></div><form className="grid gap-5" onSubmit={save}><label className="grid gap-2 text-xs font-bold text-ink"><span>Organization name {fieldRequired}</span><input className="h-10 w-full rounded-lg border border-line bg-paper px-3 text-[13px] text-ink outline-none focus:border-blue focus:shadow-[0_0_0_3px_var(--color-blue-ring)]" value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Acme Inc." autoFocus disabled={saving} /></label><div className="flex gap-2 border-t border-line pt-5"><button className={button.primary} type="submit" disabled={saving}>{saving ? 'Saving…' : editingId === null ? 'Create organization' : 'Save changes'}</button><button className={button.secondary} type="button" onClick={closeModal} disabled={saving}>Cancel</button></div></form></div></div>}
+			{showModal && <div className="fixed inset-0 z-20 grid place-items-center bg-[rgb(28_35_36/38%)] p-5" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && closeModal()}><div className="max-h-full w-[min(100%,480px)] overflow-y-auto rounded-[14px] border border-line bg-white p-6 shadow-[0_20px_50px_rgb(28_35_36/18%)]" role="dialog" aria-modal="true" aria-labelledby="organization-modal-title"><div className="mb-6 flex items-start justify-between gap-4"><div><h2 id="organization-modal-title" className="font-display text-[20px] tracking-[-0.03em]">Add organization</h2><p className="mt-1.5 text-[13px] leading-6 text-muted">Give this organization a clear, recognizable name.</p></div><button className="rounded-lg px-2 py-1 text-xs font-bold text-blue focus-visible:outline-[3px] focus-visible:outline-blue-ring" type="button" onClick={closeModal}>Close</button></div><form className="grid gap-5" onSubmit={save}><label className="grid gap-2 text-xs font-bold text-ink"><span>Organization name {fieldRequired}</span><input className="h-10 w-full rounded-lg border border-line bg-paper px-3 text-[13px] text-ink outline-none focus:border-blue focus:shadow-[0_0_0_3px_var(--color-blue-ring)]" value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Acme Inc." autoFocus disabled={saving} /></label><div className="flex gap-2 border-t border-line pt-5"><button className={button.primary} type="submit" disabled={saving}>{saving ? 'Saving...' : 'Create organization'}</button><button className={button.secondary} type="button" onClick={closeModal} disabled={saving}>Cancel</button></div></form></div></div>}
 			{deletingOrg && <DeleteOrgModal org={deletingOrg} ownerId={userKey} onClose={() => setDeletingOrg(null)} onDelete={(org) => remove(org.id)} />}
 		</>
 	)
