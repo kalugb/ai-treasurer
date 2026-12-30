@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import Icon from '../components/Icon'
+import { ListSkeleton } from '../components/Skeleton'
 import Modal from '../components/Modal'
 import { button } from '../components/button'
 import { OrganizationRequiredEmptyState } from '../components/OrganizationContext'
@@ -116,7 +117,7 @@ export default function Snapshots({ goTo, onView }) {
 					)}
 
 					{loading && snapshots.length === 0 ? (
-						<p className="py-10 text-center text-[13px] text-muted">Loading…</p>
+						<ListSkeleton rows={4} label="Loading snapshots" />
 					) : snapshots.length === 0 ? (
 						<div className="grid justify-items-center px-6 pt-14.5 pb-11.5 text-center">
 							<span className="mb-4 grid size-12 place-items-center rounded-[14px] bg-blue-soft text-blue"><Icon name="snapshot" size={22} /></span>

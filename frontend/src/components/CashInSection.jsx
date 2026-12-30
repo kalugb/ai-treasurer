@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useOrgAccess } from '../hooks/useOrgAccess'
 import Icon from './Icon'
 import Modal from './Modal'
+import { Skeleton, TableSkeletonRows } from './Skeleton'
 import AddCashInModal from './AddCashInModal'
 import ZoomableImage from './ZoomableImage'
 import { button } from './button'
@@ -22,6 +23,9 @@ export default function CashInSection({ orgId, ownerId }) {
 	const access = useOrgAccess()
 	const readOnly = snapshotReadOnly || !access.isAdmin // members can read cash flow, owner/admin change it
 	const [data, setData] = useState(EMPTY)
+	const key = `${orgId}|${ownerId}`
+	const [loadedKey, setLoadedKey] = useState(null) // the response key; until it matches, show skeletons instead of zeros
+	const loading = loadedKey !== key
 	const [version, setVersion] = useState(0)
 	const [editing, setEditing] = useState(() => (!readOnly && sessionStorage.getItem('autoAddCashIn') === '1' ? {} : null)) // null = closed, {} = add, record = edit; the flag is set by the Cash flow summary's empty state
 	useEffect(() => { sessionStorage.removeItem('autoAddCashIn') }, []) // one-shot: removed after the initial state read it (not in the initializer, StrictMode runs that twice)
@@ -38,9 +42,9 @@ export default function CashInSection({ orgId, ownerId }) {
 	}, [viewing])
 	useEffect(() => {
 		cashInAPI.list(orgId, ownerId)
-			.then(setData)
-			.catch(() => { setData(EMPTY); push('Could not load cash in records.', 'error') })
-	}, [orgId, ownerId, version, push])
+			.then((res) => { setData(res); setLoadedKey(key) })
+			.catch(() => { setData(EMPTY); setLoadedKey(key); push('Could not load cash in records.', 'error') })
+	}, [orgId, ownerId, key, version, push])
 
 	const reload = () => setVersion((v) => v + 1)
 	const { records, total, count } = data
@@ -88,8 +92,8 @@ export default function CashInSection({ orgId, ownerId }) {
 			<section className="mb-3.5 grid grid-cols-1 gap-3.5" aria-label="Cash in summary">
 				<article className={`${card} border-green bg-green-soft text-green`}>
 					<span className="mb-2.5 text-[11px] font-bold tracking-widest uppercase">Total cash in</span>
-					<strong className="mb-4 block font-display text-[30px] tracking-tighter">{money(total)}</strong>
-					<span className="flex items-center gap-1.25 text-xs"><Icon name="check" size={15} /> {count} record{count === 1 ? '' : 's'} received</span>
+					<strong className="mb-4 block font-display text-[30px] tracking-tighter">{loading ? <Skeleton className="h-8 w-32" tone="bg-green/20" /> : money(total)}</strong>
+					<span className="flex items-center gap-1.25 text-xs"><Icon name="check" size={15} /> {loading ? <Skeleton className="h-3 w-20" tone="bg-green/20" /> : `${count} record${count === 1 ? '' : 's'} received`}</span>
 				</article>
 			</section>
 
@@ -108,7 +112,7 @@ export default function CashInSection({ orgId, ownerId }) {
 						</div>
 					) : (
 						<div className="flex gap-2">
-							{records.length > 0 && (
+							{!loading && records.length > 0 && (
 								<button className={button.secondary} type="button" onClick={() => setSelecting(true)}>
 									<Icon name="trash" size={16} /> Select for deletion
 								</button>
@@ -144,7 +148,7 @@ export default function CashInSection({ orgId, ownerId }) {
 							</tr>
 						</thead>
 						<tbody>
-							{visible.length ? visible.map((r) => (
+							{loading ? <TableSkeletonRows rows={5} cols={5} cellClassName={td} /> : visible.length ? visible.map((r) => (
 								<tr key={r.id} className={selecting ? 'cursor-pointer hover:bg-paper' : ''} onClick={selecting ? () => toggle(r.id) : undefined}>
 									{selecting && (
 										<td className={td}>

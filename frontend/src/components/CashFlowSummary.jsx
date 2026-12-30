@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useOrgAccess } from '../hooks/useOrgAccess'
 import Icon from './Icon'
+import { Skeleton, TableSkeletonRows } from './Skeleton'
 import { button } from './button'
 import { cashInAPI } from '../api/cashin'
 import { useToast } from '../context/toast'
@@ -20,6 +21,9 @@ export default function CashFlowSummary({ orgId, ownerId, goToTab }) {
 	const access = useOrgAccess()
 	const readOnly = snapshotReadOnly || !access.isAdmin // members can read cash flow, owner/admin change it
 	const [data, setData] = useState(EMPTY)
+	const key = `${orgId}|${ownerId}`
+	const [loadedKey, setLoadedKey] = useState(null) // the response key; until it matches, show skeletons instead of zeros
+	const loading = loadedKey !== key
 	const [loadingMore, setLoadingMore] = useState(false)
 	const [typeFilter, setTypeFilter] = useState('all')
 	const [search, setSearch] = useState('')
@@ -27,9 +31,9 @@ export default function CashFlowSummary({ orgId, ownerId, goToTab }) {
 
 	useEffect(() => {
 		cashInAPI.cashflow(orgId, ownerId, FIRST_PAGE, 0)
-			.then(setData)
-			.catch(() => { setData(EMPTY); push('Could not load the cash flow summary.', 'error') })
-	}, [orgId, ownerId, push])
+			.then((res) => { setData(res); setLoadedKey(key) })
+			.catch(() => { setData(EMPTY); setLoadedKey(key); push('Could not load the cash flow summary.', 'error') })
+	}, [orgId, ownerId, key, push])
 
 	const loadMore = async () => {
 		setLoadingMore(true)
@@ -60,7 +64,7 @@ export default function CashFlowSummary({ orgId, ownerId, goToTab }) {
 			<section className="mb-3.5 grid grid-cols-[1.4fr_1fr_1fr] gap-3.5 max-[820px]:grid-cols-1" aria-label="Cash flow summary">
 				<article className={`${card} ${negative ? 'border-red-300 bg-red-50 text-red-900' : 'border-blue bg-blue text-white'}`} role={negative ? 'alert' : undefined}>
 					<span className={`mb-2.5 text-[11px] font-bold tracking-widest uppercase ${negative ? 'text-red-700' : 'text-white/72'}`}>Final cash flow</span>
-					<strong className={`mb-4 block font-display text-[34px] tracking-tighter ${negative ? 'text-red-600' : ''}`}>{money(data.balance)}</strong>
+					<strong className={`mb-4 block font-display text-[34px] tracking-tighter ${negative ? 'text-red-600' : ''}`}>{loading ? <Skeleton className="h-8 w-40" tone="bg-white/30" /> : money(data.balance)}</strong>
 					<span className={`flex items-center gap-1.25 text-xs ${negative ? 'font-bold text-red-700' : 'text-white/72'}`}>
 						<Icon name={negative ? 'insight' : 'check'} size={15} />
 						{negative ? `Negative: reimbursements exceed cash in by ${money(-data.balance)}` : 'Total cash in minus total reimbursement'}
@@ -68,13 +72,13 @@ export default function CashFlowSummary({ orgId, ownerId, goToTab }) {
 				</article>
 				<article className={`${card} border-line bg-white`}>
 					<span className="mb-2.5 text-[11px] font-bold tracking-widest uppercase text-muted">Total cash in</span>
-					<strong className="mb-4 block font-display text-[26px] tracking-tighter text-green">{money(data.totalCashIn)}</strong>
-					<span className="flex items-center gap-1.25 text-xs text-muted"><Icon name="plus" size={15} /> {data.cashInCount} record{data.cashInCount === 1 ? '' : 's'}</span>
+					<strong className="mb-4 block font-display text-[26px] tracking-tighter text-green">{loading ? <Skeleton className="h-7 w-28" /> : money(data.totalCashIn)}</strong>
+					<span className="flex items-center gap-1.25 text-xs text-muted"><Icon name="plus" size={15} /> {loading ? <Skeleton className="h-3 w-16" /> : `${data.cashInCount} record${data.cashInCount === 1 ? '' : 's'}`}</span>
 				</article>
 				<article className={`${card} border-line bg-white`}>
 					<span className="mb-2.5 text-[11px] font-bold tracking-widest uppercase text-muted">Total reimbursement</span>
-					<strong className="mb-4 block font-display text-[26px] tracking-tighter text-red-600">{money(data.totalReimbursement)}</strong>
-					<span className="flex items-center gap-1.25 text-xs text-muted"><Icon name="receipt" size={15} /> {data.reimbursementCount} record{data.reimbursementCount === 1 ? '' : 's'}</span>
+					<strong className="mb-4 block font-display text-[26px] tracking-tighter text-red-600">{loading ? <Skeleton className="h-7 w-28" /> : money(data.totalReimbursement)}</strong>
+					<span className="flex items-center gap-1.25 text-xs text-muted"><Icon name="receipt" size={15} /> {loading ? <Skeleton className="h-3 w-16" /> : `${data.reimbursementCount} record${data.reimbursementCount === 1 ? '' : 's'}`}</span>
 				</article>
 			</section>
 
@@ -107,7 +111,7 @@ export default function CashFlowSummary({ orgId, ownerId, goToTab }) {
 							<tr><th className={th}>Date</th><th className={th}>Type</th><th className={th}>Name</th><th className={th}>Source / Team</th><th className={th}>Amount</th></tr>
 						</thead>
 						<tbody>
-							{visible.length ? visible.map((h) => {
+							{loading ? <TableSkeletonRows rows={5} cols={5} cellClassName={td} /> : visible.length ? visible.map((h) => {
 								const cashIn = h.kind === 'Cash in'
 								return (
 									<tr key={`${h.kind}-${h.id}`}>

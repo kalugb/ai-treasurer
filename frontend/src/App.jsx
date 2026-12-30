@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import Sidebar from './components/Sidebar'
+import { ListSkeleton } from './components/Skeleton'
 import Dashboard from './pages/Dashboard'
 import Agent from './pages/Agent'
 import Settings from './pages/Settings'
@@ -108,7 +109,7 @@ export default function App() {
 						<main className="mx-auto min-w-0 max-w-360 flex-1 px-[clamp(24px,5vw,72px)] py-13 max-[820px]:px-5 max-[820px]:py-8 max-[560px]:px-3.5 max-[560px]:py-7">
 							{snapshotMode.readOnly && <SnapshotBanner snapshot={snapshotMode.snapshot} onExit={exitSnapshot} />}
 							{snapshotMode.status === 'loading'
-								? <p className="py-10 text-center text-[13px] text-muted">Loading snapshot…</p>
+								? <ListSkeleton rows={4} label="Loading snapshot" />
 								: <div key={snapshotMode.snapshot?.id ?? 'live'}>{content}</div>}
 						</main>
 					</div>

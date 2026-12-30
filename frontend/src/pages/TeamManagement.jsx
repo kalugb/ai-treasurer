@@ -1,6 +1,7 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 import { useEffect, useId, useRef, useState } from 'react'
 import Icon from '../components/Icon'
+import { Skeleton, SkeletonGroup } from '../components/Skeleton'
 import { button } from '../components/button'
 import { teamsAPI } from '../api/teams'
 import { receiptsAPI } from '../api/receipts'
@@ -357,7 +358,7 @@ export default function TeamManagement() {
 	const [editingTeam, setEditingTeam] = useState(null)
 	const [deleteTeam, setDeleteTeam] = useState(null)
 	const [showForm, setShowForm] = useState(false)
-	const [loading, setLoading] = useState(false)
+	const [loading, setLoading] = useState(Boolean(organization?.id)) // true from the first paint so 'No teams yet' never flashes
 	const [serverError, setServerError] = useState(null)
 	const [search, setSearch] = useState('')
 	const [dateOrder, setDateOrder] = useState('desc')
@@ -484,8 +485,9 @@ export default function TeamManagement() {
 				</label>
 			</div>
 			<section className="grid gap-3">
-				{loading ? <div className="grid min-h-32 place-items-center rounded-[14px] border border-line bg-white p-8"><p className="text-sm text-muted">Loading teams…</p></div> : teams.length ? (visibleTeams.length ? visibleTeams.map((team) => {
+				{loading ? <SkeletonGroup label="Loading teams" className="grid gap-3">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-44 w-full rounded-[14px]" />)}</SkeletonGroup> : teams.length ? (visibleTeams.length ? visibleTeams.map((team) => {
 					const used = usedByTeam[team.id] ?? 0
+					const usedLoading = usedByTeam[team.id] === undefined
 					const percentage = usagePercent(team, used)
 					return (
 						<article className="rounded-[14px] border border-line bg-white p-5" key={team.id}>
@@ -501,7 +503,7 @@ export default function TeamManagement() {
 							</div>
 							<div className="mt-5 grid grid-cols-[1.2fr_1fr] gap-6 border-t border-line pt-5 max-[700px]:grid-cols-1">
 								<div>
-									<div className="mb-2 flex items-end justify-between gap-3"><div><p className="text-[11px] font-bold tracking-[0.08em] text-muted uppercase">Budget used</p><p className="mt-1 font-display text-[18px] text-ink">{currencySymbol()}{(used).toLocaleString()} <span className="font-body text-xs text-muted">/ {currencySymbol()}{(team.budget ?? 0).toLocaleString()}</span></p></div><strong className={percentage >= 90 ? 'text-red-600' : 'text-blue'}>{percentage}%</strong></div>
+									<div className="mb-2 flex items-end justify-between gap-3"><div><p className="text-[11px] font-bold tracking-[0.08em] text-muted uppercase">Budget used</p><p className="mt-1 font-display text-[18px] text-ink">{usedLoading ? <Skeleton className="h-5 w-20" /> : <>{currencySymbol()}{(used).toLocaleString()}</>} <span className="font-body text-xs text-muted">/ {currencySymbol()}{(team.budget ?? 0).toLocaleString()}</span></p></div>{usedLoading ? <Skeleton className="h-4 w-8" /> : <strong className={percentage >= 90 ? 'text-red-600' : 'text-blue'}>{percentage}%</strong>}</div>
 									<div className="h-2 overflow-hidden rounded-full bg-blue-soft"><div className={percentage >= 90 ? 'h-full rounded-full bg-red-500' : 'h-full rounded-full bg-blue'} style={{ width: `${Math.min(100, percentage)}%` }} /></div>
 								</div>
 								<div><p className="mb-2 text-[11px] font-bold tracking-[0.08em] text-muted uppercase">Team members</p><div className="flex flex-wrap gap-2">{(team.members ?? []).length ? team.members.map((member) => <span className="rounded-full bg-paper px-3 py-1.5 text-xs text-ink" key={`${member.name}-${member.role}`}>{member.name} <span className="text-muted">· {member.role}</span></span>) : <span className="text-xs text-muted">No members yet — edit to add.</span>}</div></div>

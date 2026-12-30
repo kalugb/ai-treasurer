@@ -1,6 +1,7 @@
 /* eslint-disable react-hooks/set-state-in-effect */
 import { useEffect, useRef, useState } from 'react'
 import Icon from '../components/Icon'
+import { Skeleton, SkeletonGroup, TileSkeletons } from '../components/Skeleton'
 import ReceiptEditor from '../components/ReceiptEditor'
 import SetAmountsModal from '../components/SetAmountsModal'
 import { button } from '../components/button'
@@ -87,6 +88,7 @@ function ReceiptPreview({ receipt, teamName, onClose, onPrev, onNext, index, tot
 export default function Folders({ goTo }) {
 	const organization = useSelectedOrganization()
 	const [teams, setTeams] = useState([])
+	const [teamsLoadedFor, setTeamsLoadedFor] = useState(null) // org whose team list arrived; until then show skeletons, not 'no teams'
 	const [teamIndex, setTeamIndex] = useState(0)
 	const [preview, setPreview] = useState(null)
 	const [sourceFilter, setSourceFilter] = useState(() => readPreference('receipts:source', ['all', 'google', 'manual'], 'all'))
@@ -103,10 +105,11 @@ export default function Folders({ goTo }) {
 			.then((res) => {
 				const list = Array.isArray(res) ? res : []
 				setTeams(list)
+				setTeamsLoadedFor(organization.id)
 				const savedIndex = list.findIndex((item) => item.id === readPreference('receipts:team', list.map((item) => item.id), ''))
 				setTeamIndex(savedIndex > 0 ? savedIndex : 0)
 			})
-			.catch(() => setTeams([]))
+			.catch(() => { setTeams([]); setTeamsLoadedFor(organization.id) })
 	}, [organization?.id, organization?.ownerId])
 
 	useEffect(() => {
@@ -124,7 +127,10 @@ export default function Folders({ goTo }) {
 
 	const selectedIndex = teams.length ? Math.min(teamIndex, teams.length - 1) : 0
 	const team = teams[selectedIndex]
+	const teamsLoading = Boolean(organization?.id) && teamsLoadedFor !== organization.id
 	const [driveReceipts, setDriveReceipts] = useState([])
+	const [receiptsLoadedFor, setReceiptsLoadedFor] = useState(null) // team whose receipts arrived; until then show skeletons, not 0 receipts
+	const receiptsLoading = Boolean(team?.id) && receiptsLoadedFor !== team.id
 	const [refreshing, setRefreshing] = useState(false)
 	const { push } = useToast()
 	const { readOnly: snapshotReadOnly } = useSnapshotMode()
@@ -150,8 +156,8 @@ export default function Folders({ goTo }) {
 		if (!team?.id) { setDriveReceipts([]); return }
 		let cancelled = false
 		fetchReceipts(team.id)
-			.then((receipts) => { if (!cancelled) setDriveReceipts(receipts) })
-			.catch(() => { if (!cancelled) setDriveReceipts([]) })
+			.then((receipts) => { if (!cancelled) { setDriveReceipts(receipts); setReceiptsLoadedFor(team.id) } })
+			.catch(() => { if (!cancelled) { setDriveReceipts([]); setReceiptsLoadedFor(team.id) } })
 		return () => { cancelled = true }
 	}, [team?.id])
 
@@ -346,10 +352,12 @@ export default function Folders({ goTo }) {
 				<div><h1 className="font-display text-[clamp(28px,3vw,42px)] leading-[1.08] tracking-tighter text-ink">Receipts management</h1></div>
 				{team && <label className="grid min-w-47.5 gap-2 text-xs font-bold text-ink">Team<select className="h-10 rounded-lg border border-line bg-white px-3 text-[13px] outline-none focus:border-blue focus:shadow-[0_0_0_3px_var(--color-blue-ring)]" value={selectedIndex} onChange={(event) => setTeamIndex(Number(event.target.value))}>{teams.map((item, index) => <option key={item.id} value={index}>{item.name}</option>)}</select></label>}
 			</header>
-			{team ? (
+			{teamsLoading ? (
+				<SkeletonGroup label="Loading receipts" className="grid gap-6"><Skeleton className="h-28 w-full rounded-[14px]" /><TileSkeletons /></SkeletonGroup>
+			) : team ? (
 				<>
 					<section className={alert ? 'mb-6 rounded-[14px] border border-red-200 bg-red-50 p-5 text-red-900' : 'mb-6 rounded-[14px] border border-line bg-white p-5'}>
-						<div className="flex items-end justify-between gap-5 max-[560px]:flex-col max-[560px]:items-start"><div><p className="text-[11px] font-bold tracking-widest uppercase opacity-70">{team.name} · budget summary</p><p className="mt-2 font-display text-[24px] tracking-[-0.04em]">{formatMoney(used)} <span className="font-body text-sm font-normal opacity-70">spent</span></p></div>{hasBudget && <div className="text-left min-[561px]:text-right"><p className="text-xs opacity-70">Remaining budget</p><p className="mt-1 font-display text-[20px]">{formatMoney(remaining)}</p></div>}</div>
+						<div className="flex items-end justify-between gap-5 max-[560px]:flex-col max-[560px]:items-start"><div><p className="text-[11px] font-bold tracking-widest uppercase opacity-70">{team.name} · budget summary</p><p className="mt-2 font-display text-[24px] tracking-[-0.04em]">{receiptsLoading ? <Skeleton className="h-6 w-28" /> : formatMoney(used)} <span className="font-body text-sm font-normal opacity-70">spent</span></p></div>{hasBudget && <div className="text-left min-[561px]:text-right"><p className="text-xs opacity-70">Remaining budget</p><p className="mt-1 font-display text-[20px]">{receiptsLoading ? <Skeleton className="h-5 w-24" /> : formatMoney(remaining)}</p></div>}</div>
 						{alert && <p className="mt-4 flex items-center gap-2 text-xs font-bold"><Icon name="insight" size={15} /> {overBudget ? `Over budget by ${formatMoney(-remaining)}: spending is above this team’s ${formatMoney(team.budget ?? 0)} budget.` : 'Less than 10% of this team’s budget remains.'}</p>}
 					</section>
 					<section>
@@ -360,7 +368,7 @@ export default function Folders({ goTo }) {
 							</div>
 						)}
 						<ReceiptsToolbar
-							count={filteredReceipts.length}
+							count={filteredReceipts.length} loading={receiptsLoading}
 							filters={{ source: sourceFilter, reimbursed: reimbursedFilter, duplicates: duplicateFilter, group: activeGroup, search, order: dateOrder }}
 							onFilter={(key, value) => ({ source: setSourceFilter, reimbursed: setReimbursedFilter, duplicates: setDuplicateFilter, group: setGroupFilter, search: setSearch, order: setDateOrder })[key](value)}
 							onClear={() => { setSourceFilter('all'); setReimbursedFilter('all'); setDuplicateFilter('all'); setGroupFilter('all'); setSearch('') }}
@@ -387,7 +395,7 @@ export default function Folders({ goTo }) {
 									</button>
 								</div>
 							</div>
-						) : filteredReceipts.length ? <div className="grid grid-cols-2 gap-4 min-[700px]:grid-cols-3 min-[1050px]:grid-cols-5">{(selecting || groupView === 'flat' ? filteredReceipts.map((receipt) => ({ type: 'receipt', receipt })) : groupItems).map((item) => {
+						) : receiptsLoading ? <TileSkeletons /> : filteredReceipts.length ? <div className="grid grid-cols-2 gap-4 min-[700px]:grid-cols-3 min-[1050px]:grid-cols-5">{(selecting || groupView === 'flat' ? filteredReceipts.map((receipt) => ({ type: 'receipt', receipt })) : groupItems).map((item) => {
 							if (item.type === 'group') return <GroupCard key={`group:${item.key}`} group={item} onOpen={() => { setPreviewGroup(item.key); setPreview(item.members[0]) }} />
 							const { receipt } = item
 							const isLocal = receipt.source === 'manual'

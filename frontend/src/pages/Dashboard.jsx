@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import Icon from '../components/Icon'
+import { Skeleton, SkeletonGroup } from '../components/Skeleton'
 import { button } from '../components/button'
 import { dashboardAPI } from '../api/dashboard'
 import { OrganizationRequiredEmptyState } from '../components/OrganizationContext'
@@ -70,7 +71,7 @@ export default function Dashboard({ goTo }) {
 	if (!organization) return <>{header}<OrganizationRequiredEmptyState /></>
 	if (readOnly) return <>{header}<div className={`${panel} grid min-h-40 place-items-center text-center text-[13px] text-muted`}>Overview shows live data. Exit the snapshot to see it.</div></>
 	if (failed && !data) return <>{header}<p className="text-sm text-muted">Could not load the overview.</p></>
-	if (!data) return <>{header}<p className="text-sm text-muted">Loading overview…</p></>
+	if (!data) return <>{header}<SkeletonGroup label="Loading overview" className="grid gap-4"><div className="grid grid-cols-3 gap-4 max-[820px]:grid-cols-1">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-36 w-full rounded-[14px]" />)}</div><Skeleton className="h-64 w-full rounded-[14px]" /></SkeletonGroup></>
 
 	const { totals, teams, attention, cash, recentReceipts, notes } = data
 	const over = totals.remaining < 0

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import Icon from '../components/Icon'
+import { ListSkeleton } from '../components/Skeleton'
 import AIHistoryModal, { Chip } from '../components/AIHistoryModal'
 import { button } from '../components/button'
 import { OrganizationRequiredEmptyState } from '../components/OrganizationContext'
@@ -66,7 +67,7 @@ export default function AIHistory({ goTo }) {
 					<div className="mb-4 inline-flex gap-1 rounded-lg border border-line bg-white p-1" role="group" aria-label="Filter">
 						{FILTERS.map(([value, label]) => <button key={value} className={pill(kind === value)} type="button" aria-pressed={kind === value} onClick={() => setKind(value)}>{label}</button>)}
 					</div>
-					{loading ? <p className="py-10 text-center text-[13px] text-muted">Loading…</p> : items.length === 0 ? (
+					{loading ? <ListSkeleton rows={5} label="Loading history" /> : items.length === 0 ? (
 						<div className="grid justify-items-center px-6 pt-10 pb-8 text-center">
 							<span className="mb-4 grid size-12 place-items-center rounded-[14px] bg-blue-soft text-blue"><Icon name="insight" size={22} /></span>
 							<h3 className="font-display text-[17px]">No AI scan usage yet</h3>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import Icon from './Icon'
+import { TileSkeletons } from './Skeleton'
 import { button } from './button'
 import { fetchReceipts, receiptAmountText, isExcluded } from '../api/receipts'
 import { formatMoney } from '../api/money'
@@ -100,7 +101,7 @@ export default function ReceiptPickerModal({ teamId, selectedIds = [], recordId 
 
 				<div className="min-h-55 flex-1 overflow-y-auto p-5">
 					{receipts === null ? (
-						<div className="grid min-h-55 place-items-center text-blue"><Icon name="spinner" size={28} /></div>
+						<TileSkeletons count={8} className="grid grid-cols-2 gap-4 min-[700px]:grid-cols-3 min-[900px]:grid-cols-4" />
 					) : visible.length ? (
 						<div className="grid grid-cols-2 gap-4 min-[700px]:grid-cols-3 min-[900px]:grid-cols-4">
 							{visible.map((receipt) => {

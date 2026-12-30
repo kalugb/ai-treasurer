@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useOrgAccess } from '../hooks/useOrgAccess'
 import Icon from '../components/Icon'
+import { Skeleton, TableSkeletonRows } from '../components/Skeleton'
 import { teamsAPI } from '../api/teams'
 import { reimbursementAPI } from '../api/reimbursement'
 import Modal from '../components/Modal'
@@ -21,6 +22,8 @@ export default function Reimbursement({ organization }) {
 	const access = useOrgAccess()
 	const readOnly = snapshotReadOnly || !access.isAdmin // members can read cash flow, owner/admin change it
 	const [data, setData] = useState(EMPTY)
+	const [loadedOrg, setLoadedOrg] = useState(null) // the org whose records arrived; until it matches, show skeletons instead of zeros
+	const loading = Boolean(organization?.id) && loadedOrg !== organization.id
 	const [version, setVersion] = useState(0)
 	const [editing, setEditing] = useState(() => (!readOnly && sessionStorage.getItem('autoAddReimbursement') === '1' ? {} : null)) // null = closed, {} = add, record = edit; the flag is set by the Cash flow summary's empty state
 	useEffect(() => { sessionStorage.removeItem('autoAddReimbursement') }, []) // one-shot: removed after the initial state read it (not in the initializer, StrictMode runs that twice)
@@ -44,8 +47,8 @@ export default function Reimbursement({ organization }) {
 	useEffect(() => {
 		if (!orgId) return
 		reimbursementAPI.list(orgId, ownerId)
-			.then(setData)
-			.catch(() => { setData(EMPTY); push('Could not load reimbursements.', 'error') })
+			.then((res) => { setData(res); setLoadedOrg(orgId) })
+			.catch(() => { setData(EMPTY); setLoadedOrg(orgId); push('Could not load reimbursements.', 'error') })
 	}, [orgId, ownerId, version, push])
 
 	const reload = () => setVersion((v) => v + 1)
@@ -93,13 +96,13 @@ export default function Reimbursement({ organization }) {
 			<section className="mb-3.5 grid grid-cols-2 gap-3.5 max-[820px]:grid-cols-1" aria-label="Reimbursement summary">
 				<article className={`${card} border-blue bg-blue text-white`}>
 					<span className="mb-2.5 text-[11px] font-bold tracking-widest uppercase text-white/72">Total reimbursed</span>
-					<strong className="mb-4 block font-display text-[30px] tracking-tighter">{money(totals.reimbursed)}</strong>
-					<span className="flex items-center gap-1.25 text-xs text-white/72"><Icon name="check" size={15} /> {totals.reimbursedCount} records paid out</span>
+					<strong className="mb-4 block font-display text-[30px] tracking-tighter">{loading ? <Skeleton className="h-8 w-32" tone="bg-white/30" /> : money(totals.reimbursed)}</strong>
+					<span className="flex items-center gap-1.25 text-xs text-white/72"><Icon name="check" size={15} /> {loading ? <Skeleton className="h-3 w-24" tone="bg-white/30" /> : `${totals.reimbursedCount} records paid out`}</span>
 				</article>
 				<article className={`${card} border-line bg-white`}>
 					<span className="mb-2.5 text-[11px] font-bold tracking-widest uppercase text-muted">Yet to be reimbursed</span>
-					<strong className="mb-4 block font-display text-[30px] tracking-tighter">{money(totals.notReimbursed)}</strong>
-					<span className="flex items-center gap-1.25 text-xs text-muted"><Icon name="receipt" size={15} /> {totals.notReimbursedCount} records not reimbursed</span>
+					<strong className="mb-4 block font-display text-[30px] tracking-tighter">{loading ? <Skeleton className="h-8 w-32" /> : money(totals.notReimbursed)}</strong>
+					<span className="flex items-center gap-1.25 text-xs text-muted"><Icon name="receipt" size={15} /> {loading ? <Skeleton className="h-3 w-24" /> : `${totals.notReimbursedCount} records not reimbursed`}</span>
 				</article>
 			</section>
 
@@ -133,7 +136,7 @@ export default function Reimbursement({ organization }) {
 						</div>
 					) : !readOnly && (
 						<div className="flex gap-2">
-							{records.length > 0 && (
+							{!loading && records.length > 0 && (
 								<button className={button.secondary} type="button" onClick={() => setSelecting(true)}>
 									<Icon name="trash" size={16} /> Select for deletion
 								</button>
@@ -176,7 +179,7 @@ export default function Reimbursement({ organization }) {
 							</tr>
 						</thead>
 						<tbody>
-							{visible.length ? visible.map((r) => (
+							{loading ? <TableSkeletonRows rows={5} cols={6} cellClassName={td} /> : visible.length ? visible.map((r) => (
 								<tr key={r.id} className={selecting ? 'cursor-pointer hover:bg-paper' : ''} onClick={selecting ? () => toggle(r.id) : undefined}>
 									{selecting && (
 										<td className={td}>

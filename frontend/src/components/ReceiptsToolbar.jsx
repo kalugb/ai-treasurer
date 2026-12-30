@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import Icon from './Icon'
+import { Skeleton } from './Skeleton'
 import { button } from './button'
 import ExplainButton from './ExplainButton'
 
@@ -13,7 +14,7 @@ const off = 'disabled:cursor-not-allowed disabled:opacity-50'
 // While selecting for deletion, the actions slot swaps to "Delete (n)" + "Cancel"; the filters stay usable.
 // filters = { source, reimbursed, duplicates, search, order }; onFilter(key, value) changes one of them.
 export default function ReceiptsToolbar({
-	count, filters, onFilter, onClear, duplicateCounts, groupOptions, groupView, onGroupView, selectableCount, allSelected, onSelectAll,
+	count, loading, filters, onFilter, onClear, duplicateCounts, groupOptions, groupView, onGroupView, selectableCount, allSelected, onSelectAll,
 	readOnly, selecting, selectMode, selectedCount, deleting, refreshing, syncing, canSync, syncHelp, unsetCount, localCount,
 	onRefresh, onSync, onFillMissing, onSelect, onGroupSelect, onDelete, onGroup, onCancelSelect, onAdd,
 }) {
@@ -32,7 +33,7 @@ export default function ReceiptsToolbar({
 			<div className="flex flex-wrap items-center justify-between gap-3">
 				<div className="flex items-baseline gap-3">
 					<h2 className="font-display text-[18px] tracking-[-0.03em]">Team receipts</h2>
-					<span className="text-xs text-muted">{count} {count === 1 ? 'receipt' : 'receipts'}</span>
+					<span className="text-xs text-muted">{loading ? <Skeleton className="h-3.5 w-16" /> : `${count} ${count === 1 ? 'receipt' : 'receipts'}`}</span>
 					<div className="inline-flex self-center overflow-hidden rounded-lg border border-line" role="group" aria-label="Show receipts">
 						<button className={seg(groupView === 'grouped')} type="button" aria-pressed={groupView === 'grouped'} onClick={() => onGroupView('grouped')} disabled={selecting} title="One card per group">Grouped</button>
 						<button className={`${seg(groupView === 'flat')} border-l border-line`} type="button" aria-pressed={groupView === 'flat'} onClick={() => onGroupView('flat')} disabled={selecting} title="Every receipt on its own, marked with its group name">One by one</button>
