@@ -16,6 +16,15 @@ const num = (n) => (Number.isFinite(n) ? n : null)
 const gt0 = (n) => (num(n) === null ? null : n > 0)
 const both = (a, b) => (a === false || b === false ? false : a === null || b === null ? null : true)
 
+// Extra help on the receipt steps: Drive sync is an alternative to uploading, and what to do if Drive isn't connected yet.
+// `link` switches the tracker to the "Connect Google Drive" guide (a fixed id, never data).
+const DRIVE_LINK = { type: 'guide', id: 'connect-drive' }
+export const driveNote = (f) => {
+  if (f.driveConnected === true) return { text: 'Google Drive is connected, so you can also choose Sync Google Drive to bring in the receipts of a team\'s Drive folder. The team needs its folder ID first.', link: { ...DRIVE_LINK, label: 'How to set the folder ID' } }
+  if (f.driveConnected === false) return { text: 'You haven\'t connected Google Drive yet. If you connect it, you can sync receipts straight from a Drive folder instead of uploading them one by one.', link: { ...DRIVE_LINK, label: 'How to connect Google Drive' } }
+  return null // couldn't tell
+}
+
 // Main guide, in order. `done(facts)` -> true | false | null. `blocked(access)` -> reason text when this role can't do it.
 export const MAIN_STEPS = [
 	{
@@ -44,6 +53,7 @@ export const MAIN_STEPS = [
 		how: ['Open Receipts management and pick the team.', 'Choose Add receipt to upload a file, or Sync Google Drive.', 'Use Scan with AI to fill the name and amount, then check them.'],
 		done: (f) => (f.receiptCount === 0 && f.receiptsPartial ? null : gt0(f.receiptCount)),
 		blocked: (a) => (a.canWriteReceipts ? null : NEED_RECEIPTS),
+		note: driveNote,
 	},
 	{
 		id: 'amounts', page: 'folders', title: 'Set missing receipt amounts',
@@ -81,7 +91,7 @@ export const GUIDES = [
 	{ id: 'invite', page: 'organization', title: 'Invite people', blocked: (a) => (a.isAdmin ? null : NEED_ADMIN), steps: ['Open Organization and choose Manage on your organization.', 'On the Invite code tab copy the code and send it to them. Codes expire.', 'On the Join requests tab approve the request.', 'On the Members tab choose Permissions to decide which teams they can open.'] },
 	{ id: 'add-team', page: 'teams', title: 'Add a team', done: (f) => gt0(f.teamCount), blocked: (a) => (a.canWriteTeams ? null : NEED_TEAMS), steps: ['Open Team Management.', 'Choose Add team.', 'Enter the team name and its budget.', 'Choose Save.'] },
 	{ id: 'connect-drive', page: 'settings', title: 'Connect Google Drive', done: (f) => (f.driveConnected === null ? null : f.driveConnected === true), steps: ['Open Settings.', 'In the Google card choose Connect Google and approve access.', 'Copy the folder ID from the Drive folder URL (the part after /folders/).', 'Paste it in Team Management > Edit team > Google Drive folder ID.'] },
-	{ id: 'add-receipt', page: 'folders', title: 'Add a receipt', done: (f) => (f.receiptCount === 0 && f.receiptsPartial ? null : gt0(f.receiptCount)), blocked: (a) => (a.canWriteReceipts ? null : NEED_RECEIPTS), steps: ['Open Receipts management and pick a team.', 'Choose Add receipt and choose the file (image, PDF or Excel).', 'Choose Scan with AI, or type the name and amount.', 'Choose Add receipt to save it.'] },
+	{ id: 'add-receipt', page: 'folders', title: 'Add a receipt', note: driveNote, done: (f) => (f.receiptCount === 0 && f.receiptsPartial ? null : gt0(f.receiptCount)), blocked: (a) => (a.canWriteReceipts ? null : NEED_RECEIPTS), steps: ['Open Receipts management and pick a team.', 'Choose Add receipt and choose the file (image, PDF or Excel).', 'Choose Scan with AI, or type the name and amount.', 'Choose Add receipt to save it.'] },
 	{ id: 'cash-in', page: 'reimbursement', title: 'Record cash in', done: (f) => gt0(f.cashInCount), blocked: (a) => (a.isAdmin ? null : NEED_ADMIN), steps: ['Open Cash flow and the Cash in tab.', 'Choose Add cash in.', 'Enter the name, source, amount and date. A proof image is optional.', 'Choose Save.'] },
 	{ id: 'reimbursement', page: 'reimbursement', title: 'Record a reimbursement', done: (f) => gt0(f.reimbursementCount), blocked: (a) => (a.isAdmin ? null : NEED_ADMIN), steps: ['Open Cash flow and the Reimbursement tab.', 'Choose Add reimbursement.', 'Pick the team, then the receipts involved.', 'Set the status and choose Save.'] },
 	{ id: 'snapshot', page: 'snapshots', title: 'Add a snapshot', done: (f) => gt0(f.snapshotCount), blocked: (a) => (a.isAdmin ? null : NEED_ADMIN), steps: ['Open Snapshot Management.', 'Choose Create snapshot and name it.', 'Choose View on it to browse the saved data. Use Exit snapshot to come back.'] },
@@ -93,7 +103,7 @@ export function computeProgress(facts, access, steps = MAIN_STEPS) {
 	return steps.map((step) => {
 		const done = step.done(facts)
 		const reason = step.blocked?.(access) ?? null
-		const base = { id: step.id, reason, detail: step.detail?.(facts) ?? null }
+		const base = { id: step.id, reason, detail: step.detail?.(facts) ?? null, note: step.note?.(facts) ?? null }
 		if (done === true) return { ...base, status: 'done' }
 		if (step.optional) return { ...base, status: done === null ? 'unknown' : 'optional' }
 		if (done === null && !reason) return { ...base, status: 'unknown' } // can't tell, so it doesn't hold the next step back
@@ -108,6 +118,7 @@ export const guideState = (guide, facts, access) => ({
 	done: guide.done ? guide.done(facts) : undefined,
 	reason: guide.blocked?.(access) ?? null,
 	detail: guide.detail?.(facts) ?? null,
+	note: guide.note?.(facts) ?? null,
 })
 
 export const progressSummary = (progress, steps = MAIN_STEPS) => {
@@ -133,7 +144,7 @@ export function taskView(ref, facts, access) {
 		const guide = GUIDES.find((g) => g.id === task.id)
 		const s = guideState(guide, facts, access)
 		const state = s.done === true ? 'done' : s.reason ? 'blocked' : s.done === null ? 'unknown' : 'open' // no tick (undefined) = just steps
-		return { task, state, reason: s.reason, detail: s.detail, summary: null, next: null }
+		return { task, state, reason: s.reason, detail: s.detail, note: s.note, summary: null, next: null }
 	}
 	const progress = computeProgress(facts, access)
 	const index = MAIN_STEPS.findIndex((s) => s.id === task.id)
@@ -142,7 +153,7 @@ export function taskView(ref, facts, access) {
 	const nextIndex = progress.findIndex((p) => p.status === 'current')
 	const earlier = progress.findIndex((p, i) => i < index && ['current', 'blocked'].includes(p.status))
 	return {
-		task, state, reason: own.reason, detail: own.detail, summary: progressSummary(progress),
+		task, state, reason: own.reason, detail: own.detail, note: own.note, summary: progressSummary(progress),
 		waitingFor: earlier >= 0 ? MAIN_STEPS[earlier].title : null,
 		next: nextIndex >= 0 && nextIndex !== index ? { id: MAIN_STEPS[nextIndex].id, title: MAIN_STEPS[nextIndex].title } : null,
 	}

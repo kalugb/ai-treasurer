@@ -1,6 +1,6 @@
 // run: bun src/api/tutorial.check.js
 import assert from 'node:assert/strict'
-import { MAIN_STEPS, GUIDES, computeProgress, progressSummary, guideState, goToPage, TUTORIAL_PAGES, resolveTask, taskView } from './tutorial.js'
+import { MAIN_STEPS, GUIDES, driveNote, computeProgress, progressSummary, guideState, goToPage, TUTORIAL_PAGES, resolveTask, taskView } from './tutorial.js'
 
 const owner = { isOwner: true, isAdmin: true, canWriteTeams: true, canWriteReceipts: true }
 const member = { isOwner: false, isAdmin: false, canWriteTeams: false, canWriteReceipts: false }
@@ -75,4 +75,13 @@ assert.equal(taskView({ type: 'guide', id: 'join-org' }, { ...empty, joinedCount
 assert.equal(taskView({ type: 'guide', id: 'invite' }, empty, owner).state, 'open') // no tick: never "done", just steps
 assert.equal(taskView({ type: 'guide', id: 'invite' }, empty, member).state, 'blocked')
 assert.equal(taskView({ type: 'step', id: 'team' }, null, owner), null) // no facts yet
+// receipt step explains Drive sync: connected -> folder id help, not connected -> how to connect, unknown -> nothing
+const noteOf = (driveConnected) => computeProgress({ ...empty, orgCount: 1, teamCount: 1, driveConnected }, owner).find((p) => p.id === 'receipts').note
+assert.match(noteOf(false).text, /haven't connected Google Drive/); assert.deepEqual([noteOf(false).link.type, noteOf(false).link.id], ['guide', 'connect-drive'])
+assert.match(noteOf(true).text, /Sync Google Drive/); assert.equal(noteOf(true).link.id, 'connect-drive')
+assert.equal(noteOf(null), null); assert.equal(driveNote({ driveConnected: undefined }), null)
+assert.ok(GUIDES.find((g) => g.id === 'add-receipt').note) // the link target always resolves to a real guide
+assert.ok(resolveTask(noteOf(false).link))
+assert.match(taskView({ type: 'step', id: 'receipts' }, { ...empty, orgCount: 1, teamCount: 1, driveConnected: false }, owner).note.text, /connect/)
+assert.equal(computeProgress(empty, owner).find((p) => p.id === 'team').note, null) // other steps have no note
 console.log('tutorial check OK')

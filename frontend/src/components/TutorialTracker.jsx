@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react'
 import Icon from './Icon'
+import TutorialNote from './TutorialNote'
 import { Skeleton, SkeletonGroup } from './Skeleton'
 import { button } from './button'
 import { useSelectedOrganization } from '../hooks/useSelectedOrganization'
@@ -91,6 +92,7 @@ export default function TutorialTracker({ page, goTo }) {
 							{view.state === 'done'
 								? <p className="text-xs leading-5 text-green">{next || !view.summary ? 'Nice, this one is done. Go to the next step, or close this.' : 'Every step is done. Nice work.'}</p>
 								: <ol className="grid list-decimal gap-1 pl-4 text-xs leading-5 text-ink">{ref.lines.map((line) => <li key={line}>{line}</li>)}</ol>}
+							{view.note && view.state !== 'done' && <TutorialNote note={view.note} onLink={(link) => { startTask(link.type, link.id); setTrackerOpen(true) }} />}
 							{view.waitingFor && view.state === 'waiting' && <p className="text-xs font-bold text-brown">Finish "{view.waitingFor}" first.</p>}
 							{view.detail && <p className="text-xs font-bold text-brown">{view.detail}</p>}
 							{view.reason && view.state !== 'done' && <p className="text-xs font-bold text-brown">{view.reason}</p>}

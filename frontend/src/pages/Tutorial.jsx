@@ -1,16 +1,18 @@
 import { useEffect, useState } from 'react'
 import Icon from '../components/Icon'
+import TutorialNote from '../components/TutorialNote'
 import { Skeleton, SkeletonGroup } from '../components/Skeleton'
 import { button } from '../components/button'
 import { useSelectedOrganization } from '../hooks/useSelectedOrganization'
 import { useOrgAccess } from '../hooks/useOrgAccess'
 import { useTutorialFacts } from '../hooks/useTutorialFacts'
 import { useSnapshotMode } from '../context/snapshotMode'
-import { MAIN_STEPS, GUIDES, computeProgress, progressSummary, guideState, goToPage } from '../api/tutorial'
+import { MAIN_STEPS, GUIDES, computeProgress, progressSummary, guideState, goToPage, resolveTask } from '../api/tutorial'
 import { startTask } from '../hooks/useTutorialTask'
 
 // Go there: remember the task (the floating tracker follows it on every page), then open its page
 const begin = (goTo, type, item) => { startTask(type, item.id); goToPage(goTo, item.page) }
+const openLinked = (goTo, link) => { const guide = resolveTask(link); if (guide) begin(goTo, guide.type, guide) }
 
 const panel = 'rounded-[14px] border border-line bg-white p-5.5 max-[560px]:p-4'
 const chip = 'inline-flex shrink-0 items-center gap-1 rounded-[20px] px-2.5 py-1 text-[11px] font-bold'
@@ -45,6 +47,7 @@ function MainStep({ step, index, result, goTo }) {
 					{step.how.map((line) => <li key={line}>{line}</li>)}
 				</ol>
 			)}
+			{result?.note && status !== 'done' && <div className="ml-10"><TutorialNote note={result.note} onLink={(link) => openLinked(goTo, link)} /></div>}
 			{result?.detail && <p className="ml-10 text-xs font-bold text-brown">{result.detail}</p>}
 			{result?.reason && status !== 'done' && <p className="ml-10 text-xs font-bold text-brown">{result.reason}</p>}
 			{status !== 'blocked' && status !== 'locked' && (
@@ -55,7 +58,7 @@ function MainStep({ step, index, result, goTo }) {
 }
 
 function Guide({ guide, facts, access, loading, goTo }) {
-	const state = facts ? guideState(guide, facts, access) : { done: undefined, reason: null, detail: null }
+	const state = facts ? guideState(guide, facts, access) : { done: undefined, reason: null, detail: null, note: null }
 	const ticked = state.done === true
 	return (
 		<details className="group rounded-xl border border-line bg-white open:bg-paper/40">
@@ -67,6 +70,7 @@ function Guide({ guide, facts, access, loading, goTo }) {
 			</summary>
 			<div className="grid gap-3 px-4 pb-4 pl-13">
 				<ol className="grid list-decimal gap-1 pl-4 text-xs leading-5 text-ink">{guide.steps.map((line) => <li key={line}>{line}</li>)}</ol>
+				{state.note && !ticked && <TutorialNote note={state.note} onLink={(link) => openLinked(goTo, link)} />}
 				{state.detail && <p className="text-xs font-bold text-brown">{state.detail}</p>}
 				{state.reason && <p className="text-xs font-bold text-brown">{state.reason}</p>}
 				<div><button className={button.secondary} type="button" onClick={() => begin(goTo, 'guide', guide)}>Go there <Icon name="arrow" size={15} /></button></div>
