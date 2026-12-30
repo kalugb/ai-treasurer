@@ -11,6 +11,7 @@ import TeamManagement from './pages/TeamManagement'
 import CashFlow from './pages/CashFlow'
 import Snapshots from './pages/Snapshots'
 import AIHistory from './pages/AIHistory'
+import Tutorial from './pages/Tutorial'
 import SnapshotBanner from './components/SnapshotBanner'
 import { useSnapshotMode } from './context/snapshotMode'
 import NotFound from './pages/NotFound'
@@ -44,7 +45,7 @@ export default function App() {
 	const exitSnapshot = () => { snapshotMode.exit(); setPage('snapshots') }
 	useEffect(() => {
 		try { sessionStorage.setItem('page', page) } catch { /* ignore */ }
-		const label = navGroups.flatMap((g) => g.items).find((i) => i.id === page)?.label
+		const label = page === 'tutorial' ? 'Tutorial' : navGroups.flatMap((g) => g.items).find((i) => i.id === page)?.label
 		document.title = label ?? 'AI Treasurer'
 	}, [page])
 	const [selectedOrganization, setSelectedOrganization] = useState(() => {
@@ -94,7 +95,9 @@ export default function App() {
 						: page === 'ai-history'
 							? <AIHistory goTo={setPage} />
 						: page === 'settings'
-							? <Settings />
+							? <Settings goTo={setPage} />
+							: page === 'tutorial'
+								? <Tutorial goTo={setPage} />
 							: page === 'not-found'
 								? <NotFound goTo={setPage} />
 								: <MockPage key={page} type={page} />

@@ -16,7 +16,7 @@ const errorText = (e, fallback) => {
 	return fallback
 }
 
-export default function Settings() {
+export default function Settings({ goTo }) {
 	const { push } = useToast()
 	const [user, setUser] = useState(null)
 	const [loadError, setLoadError] = useState('')
@@ -84,9 +84,10 @@ export default function Settings() {
 					<button type="submit" className={button.primary} disabled={!user || savingProfile}>{savingProfile ? 'Saving…' : 'Save changes'}</button>
 				</form>
 				<article className="grid content-start gap-4.5 rounded-[14px] border border-line bg-white p-5.5 max-[560px]:p-4">
-					<div className="mb-5 flex items-start justify-between gap-4.5"><div><h2 className="font-display text-[17px] tracking-[-0.03em]">Preferences</h2><p className="mt-1.5 text-[13px] leading-[1.55] text-muted">Currency and product tour</p></div></div>
+					<div className="mb-5 flex items-start justify-between gap-4.5"><div><h2 className="font-display text-[17px] tracking-[-0.03em]">Preferences</h2><p className="mt-1.5 text-[13px] leading-[1.55] text-muted">Currency, tutorial and product tour</p></div></div>
 					<label className="grid gap-1.75 text-xs font-bold text-ink">Default currency<select className={field} value={settings?.currency ?? 'MYR'} disabled={!settings} onChange={(e) => saveSetting('currency', e.target.value)}>{CURRENCIES.map(([code, name, sym]) => <option key={code} value={code}>{code} - {name} ({sym})</option>)}</select><small className="font-normal text-muted">Sets the symbol shown next to every amount, in the app, the AI assistant and Excel exports. Amounts are not converted.</small></label>
 					<div className="flex items-center justify-between gap-3.5"><span><strong className="text-xs">Product tour</strong><small className="mt-1 block text-muted">A quick walkthrough of each page in the sidebar and what it is for. Replay it any time.</small></span><button type="button" className={button.secondary} onClick={startTour}>Replay the tour</button></div>
+					<div className="flex items-center justify-between gap-3.5"><span><strong className="text-xs">Tutorial</strong><small className="mt-1 block text-muted">Step-by-step guides for starting from scratch, with your progress checked live.</small></span><button type="button" className={button.secondary} onClick={() => goTo?.('tutorial')}>Open tutorial</button></div>
 				</article>
 			</section>
 			<Integration />
