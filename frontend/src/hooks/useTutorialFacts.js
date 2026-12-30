@@ -54,8 +54,12 @@ export async function loadFacts({ orgId, isAdmin }) {
 	}
 }
 
-// keepStale: while a refresh runs, keep showing the last answer for the same org/role (the floating tracker polls)
-export function useTutorialFacts({ orgId, isAdmin, enabled, keepStale = false }) {
+// Last answer per org + role, kept in memory only (nothing is written to storage). Opening the page shows it at once while a
+// fresh batch loads in the background, so the page never starts from a blank skeleton after the first visit.
+// shortcut: lost on reload and per tab, so the first visit after a reload still waits once; move to a server cache if that matters.
+const lastFacts = new Map()
+
+export function useTutorialFacts({ orgId, isAdmin, enabled }) {
 	const [version, setVersion] = useState(0)
 	const [loaded, setLoaded] = useState({ key: null, scope: null, facts: null })
 	const scope = `${orgId}|${isAdmin}`
@@ -63,10 +67,10 @@ export function useTutorialFacts({ orgId, isAdmin, enabled, keepStale = false })
 	useEffect(() => {
 		if (!enabled) return undefined
 		let cancelled = false
-		loadFacts({ orgId, isAdmin }).then((facts) => { if (!cancelled) setLoaded({ key, scope, facts }) })
+		loadFacts({ orgId, isAdmin }).then((facts) => { lastFacts.set(scope, facts); if (!cancelled) setLoaded({ key, scope, facts }) })
 		return () => { cancelled = true }
 	}, [enabled, orgId, isAdmin, key, scope])
 	const refresh = useCallback(() => setVersion((v) => v + 1), [])
 	const fresh = loaded.key === key
-	return { facts: fresh || (keepStale && loaded.scope === scope) ? loaded.facts : null, loading: enabled && !fresh, refresh }
+	return { facts: fresh ? loaded.facts : enabled ? lastFacts.get(scope) ?? null : null, loading: enabled && !fresh, refresh }
 }

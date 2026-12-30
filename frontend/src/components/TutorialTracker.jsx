@@ -32,7 +32,7 @@ export default function TutorialTracker({ page, goTo }) {
 	const access = useOrgAccess()
 	const { readOnly } = useSnapshotMode()
 	const enabled = Boolean(task) && !readOnly
-	const { facts, refresh } = useTutorialFacts({ orgId: organization?.id ?? null, isAdmin: access.isAdmin, enabled, keepStale: true })
+	const { facts, refresh } = useTutorialFacts({ orgId: organization?.id ?? null, isAdmin: access.isAdmin, enabled })
 	const open = Boolean(task?.open)
 	const ref = enabled ? resolveTask(task) : null
 	const view = ref && facts ? taskView(task, facts, access) : null

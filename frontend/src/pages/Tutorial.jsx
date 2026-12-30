@@ -88,7 +88,7 @@ export default function Tutorial({ goTo }) {
 	const [waited, setWaited] = useState(false)
 	useEffect(() => { const t = setTimeout(() => setWaited(true), 4000); return () => clearTimeout(t) }, [])
 	const enabled = !readOnly && (!orgId || access.loaded || waited)
-	const { facts, refresh } = useTutorialFacts({ orgId, isAdmin: access.isAdmin, enabled })
+	const { facts, loading, refresh } = useTutorialFacts({ orgId, isAdmin: access.isAdmin, enabled })
 	const busy = !facts // loading, or waiting for the role before asking
 	const progress = facts ? computeProgress(facts, access) : null
 	const summary = progress ? progressSummary(progress) : null
@@ -101,7 +101,7 @@ export default function Tutorial({ goTo }) {
 					<h1 className="font-display text-[clamp(28px,3vw,42px)] leading-[1.08] tracking-tighter text-ink">Tutorial</h1>
 					<p className="mt-3 max-w-xl text-[13px] leading-6 text-muted">Follow the steps to start tracking receipts from scratch. The status updates from your real data{organization ? ` in ${organization.orgName ?? organization.name}` : ''} when you open this page or press Refresh.</p>
 				</div>
-				{!readOnly && <button className={button.secondary} type="button" onClick={refresh} disabled={busy}><Icon name="sync" size={15} /> Refresh</button>}
+				{!readOnly && <button className={button.secondary} type="button" onClick={refresh} disabled={busy || loading}><Icon name="sync" size={15} /> {!busy && loading ? 'Updating…' : 'Refresh'}</button>}
 			</header>
 
 			{readOnly ? (
