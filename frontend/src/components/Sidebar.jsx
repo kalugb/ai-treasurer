@@ -43,7 +43,7 @@ export default function Sidebar({ page, setPage }) {
 					<span className="shrink-0 max-[560px]:hidden">AI Treasurer</span>
 				</div>
 
-				<nav aria-label="Main navigation" className="grid">
+				<nav aria-label="Main navigation" className="-mx-1 grid min-h-0 flex-1 content-start overflow-y-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
 					{navGroups.map((group) => {
 						const isOpen = !!pinned[group.label]
 						return (
@@ -76,7 +76,7 @@ export default function Sidebar({ page, setPage }) {
 					})}
 				</nav>
 
-				<div className="mt-auto grid gap-3 border-t border-line pt-3">
+				<div className="mt-auto grid shrink-0 gap-3 border-t border-line pt-3">
 					<div className="grid gap-1.5 px-2 max-[560px]:hidden">
 						<span className="px-1 text-[10px] font-bold tracking-[0.12em] uppercase text-muted">Organization</span>
 						<div className="flex items-center gap-2 rounded-lg border border-line bg-white px-2.5 py-2">
