@@ -24,8 +24,13 @@ export function refreshSession() {
 let onSignedOut = () => {}
 export const setSignedOutHandler = (handler) => { onSignedOut = handler }
 
+// Anything that changes data tells interested widgets (the tutorial tracker) to look again. Only a signal, no data in it.
+export const DATA_CHANGED_EVENT = 'ai-treasurer:data-changed'
+export const notifyDataChanged = () => { if (typeof window !== 'undefined') window.dispatchEvent(new Event(DATA_CHANGED_EVENT)) }
+const isWrite = (config) => config?.method && config.method.toLowerCase() !== 'get' && !config.url?.startsWith('/api/auth/') && !config.url?.startsWith('/api/agent/')
+
 // An expired access cookie answers 401: refresh once and replay the request. If the refresh fails, the session is over.
-client.interceptors.response.use(undefined, async (error) => {
+client.interceptors.response.use((response) => { if (isWrite(response.config)) notifyDataChanged(); return response }, async (error) => {
 	const config = error.config
 	if (error.response?.status !== 401 || !config || config._retried || config._noRefresh || config.url?.startsWith('/api/auth/')) throw error
 	config._retried = true

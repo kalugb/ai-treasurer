@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { receiptsAPI, streamSync } from '../api/receipts'
 import { getActiveSnapshot } from '../api/snapshotMode'
+import { notifyDataChanged } from '../api/client'
 import { SyncStatusContext } from './syncStatus'
 
 // Global Google Drive sync status. The SSE connection lives here (mounted once in App),
@@ -34,7 +35,7 @@ export function SyncStatusProvider({ children }) {
 			receiptsAPI.sync(id)
 				.then((res) => { setResult(res); setStatus('done') })
 				.catch(() => { setError('Sync failed. Check the Google Drive connection.'); setStatus('error') })
-				.finally(() => setCompletedAt((n) => n + 1))
+				.finally(() => { setCompletedAt((n) => n + 1); notifyDataChanged() })
 			return
 		}
 
@@ -47,6 +48,7 @@ export function SyncStatusProvider({ children }) {
 			finished = true
 			if (ok) { setResult(payload); setStatus('done') } else { setError(payload); setStatus('error') }
 			setCompletedAt((n) => n + 1)
+			notifyDataChanged()
 			sourceRef.current = null
 		}
 
