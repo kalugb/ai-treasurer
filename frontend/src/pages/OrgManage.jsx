@@ -3,6 +3,7 @@ import Icon from '../components/Icon'
 import { button } from '../components/button'
 import { orgsAPI } from '../api/orgs'
 import { teamsAPI } from '../api/teams'
+import { Skeleton } from '../components/Skeleton'
 import { organizationAPI } from '../api/organization'
 import { fieldRequired } from '../components/fieldMarks'
 
@@ -86,6 +87,8 @@ export default function OrgManage({ org, me, onBack, onPendingChange, onRename }
   const [teams, setTeams] = useState([])
   const [editing, setEditing] = useState(null)
   const [name, setName] = useState(org.orgName)
+  const [teamsLoaded, setTeamsLoaded] = useState(false)
+  const [loaded, setLoaded] = useState(false) // members / requests arrived; until then stat cards show skeletons, not 0
   const [message, setMessage] = useState(null)
   const [busy, setBusy] = useState(false)
   const myRole = org.role
@@ -96,11 +99,11 @@ export default function OrgManage({ org, me, onBack, onPendingChange, onRename }
   useEffect(() => {
     let cancelled = false
     Promise.all([orgsAPI.members(org.id), orgsAPI.requests(org.id), orgsAPI.inviteCode(org.id)])
-      .then(([m, r, c]) => { if (!cancelled) { setMembers(m); setRequests(r); setCode(c); onPendingChange?.(org.id, r.length) } })
+      .then(([m, r, c]) => { if (!cancelled) { setMembers(m); setRequests(r); setCode(c); setLoaded(true); onPendingChange?.(org.id, r.length) } })
       .catch((error) => { if (!cancelled) setMessage({ error: true, text: errorText(error, 'Could not load this organization.') }) })
     return () => { cancelled = true }
   }, [org.id, version, onPendingChange])
-  useEffect(() => { teamsAPI.getTeams(org.id).then((t) => setTeams(t ?? [])).catch(() => setTeams([])) }, [org.id])
+  useEffect(() => { teamsAPI.getTeams(org.id).then((t) => setTeams(t ?? [])).catch(() => setTeams([])).finally(() => setTeamsLoaded(true)) }, [org.id])
   useEffect(() => {
     if (tab === 'audit') orgsAPI.audit(org.id).then(setAudit).catch(() => setAudit([]))
   }, [tab, org.id])
@@ -131,6 +134,9 @@ export default function OrgManage({ org, me, onBack, onPendingChange, onRename }
     }
   }
 
+  const admins = members.filter((m) => m.role === 'admin').length
+  const plain = members.filter((m) => m.role === 'member').length
+
   const canTouch = (target) => target.userId !== me.userKey && (isOwner ? target.role !== 'owner' : target.role === 'member')
 
   const summary = (m) => {
@@ -159,12 +165,33 @@ export default function OrgManage({ org, me, onBack, onPendingChange, onRename }
         {message && <p className={`mb-3 rounded-lg px-3 py-2 text-xs font-bold ${message.error ? 'bg-red-50 text-red-700' : 'bg-green-soft text-green'}`} role="status">{message.text}</p>}
 
         {tab === 'details' && (
-          <form className="grid max-w-md gap-4" onSubmit={rename}>
+          <div className="grid gap-6">
+            <dl className="grid grid-cols-4 gap-3 max-[820px]:grid-cols-2 max-[560px]:grid-cols-1">
+              {[
+                ['Members', loaded ? String(members.length) : null, loaded ? `${admins} admin${admins === 1 ? '' : 's'}, ${plain} member${plain === 1 ? '' : 's'}` : null],
+                ['Teams', teamsLoaded ? String(teams.length) : null, 'Teams you can open'],
+                ['Join requests', loaded ? String(requests.length) : null, 'Waiting for approval'],
+                ['Your role', myRole, 'In this organization'],
+              ].map(([label, value, hint]) => (
+                <div className="rounded-xl border border-line bg-paper p-4" key={label}>
+                  <dt className="text-[11px] font-bold tracking-widest uppercase text-muted">{label}</dt>
+                  <dd className="mt-2 font-display text-[24px] tracking-tighter capitalize text-ink">{value ?? <Skeleton className="h-7 w-12" />}</dd>
+                  <p className="mt-1 text-xs text-muted">{hint ?? <Skeleton className="h-3 w-24" />}</p>
+                </div>
+              ))}
+            </dl>
+            <dl className="grid max-w-xl grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-[13px]">
+              <dt className="text-muted">Owner</dt><dd className="font-semibold text-ink">{loaded ? (members.find((m) => m.role === 'owner')?.displayName ?? 'Unknown') : <Skeleton className="h-3.5 w-28" />}</dd>
+              <dt className="text-muted">Created</dt><dd className="font-semibold text-ink">{org.createdAt ? new Date(org.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'long', day: 'numeric' }) : 'Unknown'}</dd>
+              <dt className="text-muted">Invite code</dt><dd className="font-semibold text-ink">{loaded ? (code?.code ? `Active, expires ${when(code.expiresAt)}` : 'None active') : <Skeleton className="h-3.5 w-40" />}</dd>
+            </dl>
+          <form className="grid max-w-md gap-4 border-t border-line pt-6" onSubmit={rename}>
             <label className="grid gap-2 text-xs font-bold text-ink"><span>Organization name {fieldRequired}</span>
               <input className="h-10 w-full rounded-lg border border-line bg-paper px-3 text-[13px] text-ink outline-none focus:border-blue focus:shadow-[0_0_0_3px_var(--color-blue-ring)]" value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Acme Inc." maxLength={100} disabled={busy} />
             </label>
             <div><button className={button.primary} type="submit" disabled={busy || !name.trim() || name.trim() === org.orgName}>Save changes</button></div>
           </form>
+          </div>
         )}
 
         {tab === 'members' && (
