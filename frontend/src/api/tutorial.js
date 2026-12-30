@@ -114,3 +114,36 @@ export const progressSummary = (progress, steps = MAIN_STEPS) => {
 	const required = steps.map((s, i) => [s, progress[i]]).filter(([s]) => !s.optional)
 	return { done: required.filter(([, p]) => p.status === 'done').length, total: required.length }
 }
+
+// ---- tracked task (the floating tracker): which step/guide the user is working on ----
+// A stored ref is untrusted (sessionStorage can be edited), so it is only kept when it names a real step or guide.
+export const TASK_TYPES = ['step', 'guide']
+export function resolveTask(ref) {
+	if (!ref || typeof ref !== 'object') return null
+	const source = ref.type === 'step' ? MAIN_STEPS : ref.type === 'guide' ? GUIDES : null
+	const item = source?.find((s) => s.id === ref.id)
+	return item ? { type: ref.type, id: item.id, title: item.title, page: item.page, lines: item.how ?? item.steps } : null
+}
+
+// Live view of one tracked task. state: done | open | blocked | waiting | unknown
+export function taskView(ref, facts, access) {
+	const task = resolveTask(ref)
+	if (!task || !facts) return null
+	if (task.type === 'guide') {
+		const guide = GUIDES.find((g) => g.id === task.id)
+		const s = guideState(guide, facts, access)
+		const state = s.done === true ? 'done' : s.reason ? 'blocked' : s.done === null ? 'unknown' : 'open' // no tick (undefined) = just steps
+		return { task, state, reason: s.reason, detail: s.detail, summary: null, next: null }
+	}
+	const progress = computeProgress(facts, access)
+	const index = MAIN_STEPS.findIndex((s) => s.id === task.id)
+	const own = progress[index]
+	const state = { done: 'done', optional: 'open', current: 'open', blocked: 'blocked', locked: 'waiting', unknown: 'unknown' }[own.status]
+	const nextIndex = progress.findIndex((p) => p.status === 'current')
+	const earlier = progress.findIndex((p, i) => i < index && ['current', 'blocked'].includes(p.status))
+	return {
+		task, state, reason: own.reason, detail: own.detail, summary: progressSummary(progress),
+		waitingFor: earlier >= 0 ? MAIN_STEPS[earlier].title : null,
+		next: nextIndex >= 0 && nextIndex !== index ? { id: MAIN_STEPS[nextIndex].id, title: MAIN_STEPS[nextIndex].title } : null,
+	}
+}

@@ -1,6 +1,6 @@
 // run: bun src/api/tutorial.check.js
 import assert from 'node:assert/strict'
-import { MAIN_STEPS, GUIDES, computeProgress, progressSummary, guideState, goToPage, TUTORIAL_PAGES } from './tutorial.js'
+import { MAIN_STEPS, GUIDES, computeProgress, progressSummary, guideState, goToPage, TUTORIAL_PAGES, resolveTask, taskView } from './tutorial.js'
 
 const owner = { isOwner: true, isAdmin: true, canWriteTeams: true, canWriteReceipts: true }
 const member = { isOwner: false, isAdmin: false, canWriteTeams: false, canWriteReceipts: false }
@@ -58,4 +58,21 @@ const opened = []
 goToPage((p) => opened.push(p), 'teams'); goToPage((p) => opened.push(p), 'javascript:alert(1)'); goToPage((p) => opened.push(p), '../x')
 assert.deepEqual(opened, ['teams'])
 
+// tracked task: a stored ref is only trusted when it names a real step/guide
+assert.equal(resolveTask({ type: 'step', id: 'team' }).title, 'Add a team with a budget')
+assert.equal(resolveTask({ type: 'guide', id: 'snapshot' }).page, 'snapshots')
+for (const bad of [null, 'x', {}, { type: 'step', id: 'nope' }, { type: 'guide', id: 'team' }, { type: '__proto__', id: 'team' }, { type: 'step', id: { toString: 1 } }]) assert.equal(resolveTask(bad), null)
+const orgOnly = { ...empty, orgCount: 1, ownedCount: 1 }
+let v = taskView({ type: 'step', id: 'team' }, orgOnly, owner)
+assert.equal(v.state, 'open'); assert.deepEqual(v.summary, { done: 1, total: 6 }); assert.equal(v.next, null) // it IS the current step
+v = taskView({ type: 'step', id: 'team' }, { ...orgOnly, teamCount: 1 }, owner)
+assert.equal(v.state, 'done'); assert.equal(v.next.id, 'receipts') // done -> offer the next step
+v = taskView({ type: 'step', id: 'snapshot' }, orgOnly, owner)
+assert.equal(v.state, 'waiting'); assert.equal(v.waitingFor, 'Add a team with a budget')
+assert.equal(taskView({ type: 'step', id: 'team' }, { ...orgOnly, teamCount: null }, owner).state, 'unknown')
+assert.equal(taskView({ type: 'step', id: 'team' }, orgOnly, member).state, 'blocked')
+assert.equal(taskView({ type: 'guide', id: 'join-org' }, { ...empty, joinedCount: 1 }, owner).state, 'done')
+assert.equal(taskView({ type: 'guide', id: 'invite' }, empty, owner).state, 'open') // no tick: never "done", just steps
+assert.equal(taskView({ type: 'guide', id: 'invite' }, empty, member).state, 'blocked')
+assert.equal(taskView({ type: 'step', id: 'team' }, null, owner), null) // no facts yet
 console.log('tutorial check OK')

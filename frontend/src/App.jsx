@@ -20,6 +20,7 @@ import { SyncStatusProvider } from './context/SyncStatusContext'
 import SyncStatusPill from './components/SyncStatusPill'
 import { AgentRunProvider } from './context/AgentRunProvider'
 import AgentStatusPill from './components/AgentStatusPill'
+import TutorialTracker from './components/TutorialTracker'
 import { ToastProvider } from './context/ToastProvider'
 import { BulkScanProvider } from './context/BulkScanProvider'
 import ToastStack from './components/ToastStack'
@@ -118,6 +119,7 @@ export default function App() {
 					</div>
 					<SyncStatusPill />
 					<AgentStatusPill />
+					<TutorialTracker page={page} goTo={setPage} />
 					<BulkReviewModal />
 					<OnboardingTour />
 					<ToastStack />

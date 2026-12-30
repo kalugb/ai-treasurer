@@ -7,6 +7,10 @@ import { useOrgAccess } from '../hooks/useOrgAccess'
 import { useTutorialFacts } from '../hooks/useTutorialFacts'
 import { useSnapshotMode } from '../context/snapshotMode'
 import { MAIN_STEPS, GUIDES, computeProgress, progressSummary, guideState, goToPage } from '../api/tutorial'
+import { startTask } from '../hooks/useTutorialTask'
+
+// Go there: remember the task (the floating tracker follows it on every page), then open its page
+const begin = (goTo, type, item) => { startTask(type, item.id); goToPage(goTo, item.page) }
 
 const panel = 'rounded-[14px] border border-line bg-white p-5.5 max-[560px]:p-4'
 const chip = 'inline-flex shrink-0 items-center gap-1 rounded-[20px] px-2.5 py-1 text-[11px] font-bold'
@@ -44,7 +48,7 @@ function MainStep({ step, index, result, goTo }) {
 			{result?.detail && <p className="ml-10 text-xs font-bold text-brown">{result.detail}</p>}
 			{result?.reason && status !== 'done' && <p className="ml-10 text-xs font-bold text-brown">{result.reason}</p>}
 			{status !== 'blocked' && status !== 'locked' && (
-				<div className="ml-10"><button className={status === 'current' ? button.primary : button.secondary} type="button" onClick={() => goToPage(goTo, step.page)}>{status === 'done' ? 'Open' : 'Go there'} <Icon name="arrow" size={15} /></button></div>
+				<div className="ml-10"><button className={status === 'current' ? button.primary : button.secondary} type="button" onClick={() => begin(goTo, 'step', step)}>{status === 'done' ? 'Open' : 'Go there'} <Icon name="arrow" size={15} /></button></div>
 			)}
 		</li>
 	)
@@ -65,7 +69,7 @@ function Guide({ guide, facts, access, loading, goTo }) {
 				<ol className="grid list-decimal gap-1 pl-4 text-xs leading-5 text-ink">{guide.steps.map((line) => <li key={line}>{line}</li>)}</ol>
 				{state.detail && <p className="text-xs font-bold text-brown">{state.detail}</p>}
 				{state.reason && <p className="text-xs font-bold text-brown">{state.reason}</p>}
-				<div><button className={button.secondary} type="button" onClick={() => goToPage(goTo, guide.page)}>Go there <Icon name="arrow" size={15} /></button></div>
+				<div><button className={button.secondary} type="button" onClick={() => begin(goTo, 'guide', guide)}>Go there <Icon name="arrow" size={15} /></button></div>
 			</div>
 		</details>
 	)

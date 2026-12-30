@@ -54,16 +54,19 @@ export async function loadFacts({ orgId, isAdmin }) {
 	}
 }
 
-export function useTutorialFacts({ orgId, isAdmin, enabled }) {
+// keepStale: while a refresh runs, keep showing the last answer for the same org/role (the floating tracker polls)
+export function useTutorialFacts({ orgId, isAdmin, enabled, keepStale = false }) {
 	const [version, setVersion] = useState(0)
-	const [loaded, setLoaded] = useState({ key: null, facts: null })
-	const key = `${orgId}|${isAdmin}|${version}`
+	const [loaded, setLoaded] = useState({ key: null, scope: null, facts: null })
+	const scope = `${orgId}|${isAdmin}`
+	const key = `${scope}|${version}`
 	useEffect(() => {
 		if (!enabled) return undefined
 		let cancelled = false
-		loadFacts({ orgId, isAdmin }).then((facts) => { if (!cancelled) setLoaded({ key, facts }) })
+		loadFacts({ orgId, isAdmin }).then((facts) => { if (!cancelled) setLoaded({ key, scope, facts }) })
 		return () => { cancelled = true }
-	}, [enabled, orgId, isAdmin, key])
+	}, [enabled, orgId, isAdmin, key, scope])
 	const refresh = useCallback(() => setVersion((v) => v + 1), [])
-	return { facts: loaded.key === key ? loaded.facts : null, loading: enabled && loaded.key !== key, refresh }
+	const fresh = loaded.key === key
+	return { facts: fresh || (keepStale && loaded.scope === scope) ? loaded.facts : null, loading: enabled && !fresh, refresh }
 }

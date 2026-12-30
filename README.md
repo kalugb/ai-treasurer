@@ -47,7 +47,7 @@ Save the state of your whole organization at any moment, for example at the end 
 - **Audit log**: every role, permission and membership change is recorded.
 
 ### Easy to start
-Sign up with email or Google, confirm with a code sent to your inbox, and a short guided tour shows you around on first use, and a Tutorial in Settings walks you through starting from scratch, with your progress checked live. Forgot your password? A code in your inbox resets it. Choose "Remember me" to stay signed in on your own device.
+Sign up with email or Google, confirm with a code sent to your inbox, and a short guided tour shows you around on first use, and a Tutorial in Settings walks you through starting from scratch, with your progress checked live. Pick a step and a small progress button follows you on every page, showing what to do and ticking when it is done. Forgot your password? A code in your inbox resets it. Choose "Remember me" to stay signed in on your own device.
 
 ---
 
