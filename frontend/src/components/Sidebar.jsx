@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Icon from './Icon'
 import { navGroups } from '../api/mockData'
 import { useSelectedOrganization } from '../hooks/useSelectedOrganization'
@@ -22,6 +22,24 @@ export default function Sidebar({ page, setPage }) {
 	}) // groups opened by click
 	const [confirmLogout, setConfirmLogout] = useState(false)
 	const pinnedBeforeTour = useRef(null)
+	const navRef = useRef(null)
+	const [edges, setEdges] = useState({ top: false, bottom: false }) // is there more nav above / below the visible part
+	const updateEdges = useCallback(() => {
+		const el = navRef.current
+		if (!el) return
+		const top = el.scrollTop > 2
+		const bottom = el.scrollTop + el.clientHeight < el.scrollHeight - 2
+		setEdges((e) => (e.top === top && e.bottom === bottom ? e : { top, bottom }))
+	}, [])
+	useEffect(() => {
+		// groups opening/closing and window resizes change what fits; watch the nav and each group (fires once on start too)
+		const el = navRef.current
+		if (!el) return
+		const observer = new ResizeObserver(updateEdges)
+		observer.observe(el)
+		for (const child of el.children) observer.observe(child)
+		return () => observer.disconnect()
+	}, [updateEdges])
 	useEffect(() => {
 		// the onboarding tour needs every nav item visible; the groups go back to how they were when it ends
 		const open = () => {
@@ -43,7 +61,8 @@ export default function Sidebar({ page, setPage }) {
 					<span className="shrink-0 max-[560px]:hidden">AI Treasurer</span>
 				</div>
 
-				<nav aria-label="Main navigation" className="-mx-1 grid min-h-0 flex-1 content-start overflow-y-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+				<div className="relative -mx-1 min-h-0 flex-1">
+				<nav ref={navRef} onScroll={updateEdges} aria-label="Main navigation" className="grid h-full content-start overflow-y-auto px-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
 					{navGroups.map((group) => {
 						const isOpen = !!pinned[group.label]
 						return (
@@ -75,6 +94,9 @@ export default function Sidebar({ page, setPage }) {
 						)
 					})}
 				</nav>
+				<div aria-hidden="true" className={`pointer-events-none absolute inset-x-0 top-0 h-8 bg-linear-to-b from-sidebar to-transparent transition-opacity duration-200 ${edges.top ? 'opacity-100' : 'opacity-0'}`} />
+				<div aria-hidden="true" className={`pointer-events-none absolute inset-x-0 bottom-0 flex h-10 items-end justify-center bg-linear-to-t from-sidebar to-transparent pb-0.5 text-muted transition-opacity duration-200 ${edges.bottom ? 'opacity-100' : 'opacity-0'}`}><span className="rotate-90"><Icon name="chevron" size={12} /></span></div>
+			</div>
 
 				<div className="mt-auto grid shrink-0 gap-3 border-t border-line pt-3">
 					<div className="grid gap-1.5 px-2 max-[560px]:hidden">
