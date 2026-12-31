@@ -22,7 +22,8 @@ jobs:
   # pull + rebuild on EC2 via deployment/deploy.sh.
   deploy:
     needs: scan
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # Disabled on purpose. To re-enable, restore: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: false
     runs-on: ubuntu-latest
     permissions:
       contents: read
