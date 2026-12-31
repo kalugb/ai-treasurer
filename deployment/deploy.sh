@@ -9,7 +9,9 @@ git pull --ff-only origin main
 
 cd deployment
 
-docker compose down -v --remove-orphans
+docker compose down --rmi local --volumes --remove-orphans
+
+docker system prune -a -f
 
 docker compose build --no-cache
 
