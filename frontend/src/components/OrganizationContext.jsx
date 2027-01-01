@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import Icon from './Icon'
 import { button } from './button'
 import { useAuth } from '../context/auth'
@@ -34,11 +34,9 @@ export function OrganizationRequiredEmptyState({ onGoToOrganization }) {
 	const { push } = useToast()
 	const userKey = useAuth().user?.userKey
 	const [orgs, setOrgs] = useState(null) // null = loading, [] = none exist
-	const fetchedFor = useRef(null)
 
 	useEffect(() => {
-		if (!userKey || fetchedFor.current === userKey) return undefined
-		fetchedFor.current = userKey
+		if (!userKey) return undefined
 		let cancelled = false
 		organizationAPI.getOrganization(userKey)
 			.then((res) => {
