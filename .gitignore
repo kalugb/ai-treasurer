@@ -44,3 +44,5 @@ dist-ssr
 *.sln
 *.sw?
 backend/google_creds/
+
+.ilmu/
