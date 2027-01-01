@@ -74,7 +74,9 @@ export default function Dashboard({ goTo }) {
 	if (!data) return <>{header}<SkeletonGroup label="Loading overview" className="grid gap-4"><div className="grid grid-cols-3 gap-4 max-[820px]:grid-cols-1">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-36 w-full rounded-[14px]" />)}</div><Skeleton className="h-64 w-full rounded-[14px]" /></SkeletonGroup></>
 
 	const { totals, teams, attention, cash, recentReceipts, notes } = data
-	const over = totals.remaining < 0
+	// a team with no budget has nothing to compare against: its spend never counts as over budget
+	const budgetedRemaining = teams.reduce((sum, t) => sum + (t.budget > 0 ? t.remaining : 0), 0)
+	const over = totals.budget > 0 && budgetedRemaining < 0
 	const negative = cash.balance < 0
 	const attentionRows = [
 		['Receipts with no amount', attention.missingAmount, 'folders'],
@@ -91,7 +93,7 @@ export default function Dashboard({ goTo }) {
 					<span className={`${eyebrow} ${over ? 'text-red-700' : 'text-white/72'}`}>Total spent</span>
 					<strong className={`mb-3 block font-display text-[30px] tracking-tighter ${over ? 'text-red-600' : ''}`}>{money(totals.spent)}</strong>
 					<span className={`block text-xs ${over ? 'font-bold text-red-700' : 'text-white/72'}`}>
-						{over ? `Over budget by ${money(-totals.remaining)}` : `${money(totals.remaining)} left of ${money(totals.budget)}`}
+						{over ? `Over budget by ${money(-budgetedRemaining)}` : totals.budget ? `${money(budgetedRemaining)} left of ${money(totals.budget)}` : 'No team budget set'}
 					</span>
 					<div className={`mt-4 h-1.25 overflow-hidden rounded-[10px] ${over ? 'bg-red-200' : 'bg-white/25'}`}><span className={`block h-full rounded-[10px] ${over ? 'bg-red-600' : 'bg-white'}`} style={{ width: `${Math.min(100, percent(totals.spent, totals.budget))}%` }} /></div>
 				</article>
@@ -121,12 +123,12 @@ export default function Dashboard({ goTo }) {
 					{teams.length ? (
 						<ul className="grid gap-4">
 							{teams.map((t) => {
-								const teamOver = t.remaining < 0
+								const teamOver = t.budget > 0 && t.remaining < 0
 								return (
 									<li key={t.id}>
 										<div className="mb-1.5 flex items-baseline justify-between gap-3 text-xs">
 											<strong className="text-ink">{t.name}</strong>
-											<span className="text-muted">{money(t.spent)} / {money(t.budget)} · <b className={teamOver ? 'text-red-600' : 'text-ink'}>{teamOver ? `Over by ${money(-t.remaining)}` : `${money(t.remaining)} left`}</b></span>
+											<span className="text-muted">{money(t.spent)} / {money(t.budget)} · <b className={teamOver ? 'text-red-600' : 'text-ink'}>{!t.budget ? 'No budget set' : teamOver ? `Over by ${money(-t.remaining)}` : `${money(t.remaining)} left`}</b></span>
 										</div>
 										<div className="h-1.5 overflow-hidden rounded-[10px] bg-line"><span className={`block h-full rounded-[10px] ${teamOver ? 'bg-red-600' : 'bg-brown'}`} style={{ width: `${Math.min(100, percent(t.spent, t.budget))}%` }} /></div>
 									</li>

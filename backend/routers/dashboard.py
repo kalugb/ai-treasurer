@@ -63,7 +63,8 @@ def build_overview(teams: list[dict], receipts: list[dict], dupes: dict, links: 
 
     notes = []
     for t in team_rows:
-        if t["remaining"] < 0:
+        # a team with no budget set (0) has nothing to compare against, so it is never "over budget"
+        if t["budget"] and t["remaining"] < 0:
             notes.append(f"{t['name']} is over budget by {_money(-t['remaining'])}.")
         elif t["budget"] and used(t) >= NEAR_LIMIT:
             notes.append(f"{t['name']} has used {used(t):.0%} of its budget ({_money(t['remaining'])} left).")
