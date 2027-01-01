@@ -708,7 +708,7 @@ async def serve_receipt_thumbnail(request: Request, doc: dict, file_id: str) -> 
     is_local = doc.get("createdFrom") == "local_upload"
     cache = request.app.state.cache
     # version token invalidates the cached bytes when the source file changes
-    version = doc.get("storagePath", "") if is_local else _drive_version(raw_meta)
+    version = doc.get("storagePath", "") if is_local else _drive_version(doc.get("receiptMetadata"))
     # browser-unsafe types get a distinct key segment: entries cached before the PNG
     # conversion hold raw HEIC bytes, and this bumps them out of the cache
     cache_key = cache.key_builder(str(doc["_id"]), f"thumb:{version}" + (":png" if content_type in BROWSER_UNSAFE_IMAGE_TYPES else ""))
