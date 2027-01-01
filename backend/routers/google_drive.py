@@ -38,6 +38,9 @@ UPLOAD_DOC_TYPES = {
     "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     "application/vnd.ms-excel",
 }
+# Browsers can't render these in <img> (HEIC/HEIF from iPhones, TIFF from scanners);
+# Pillow alone can't open HEIF — pillow_heif.register_heif_opener() adds the plugin to Pillow.
+BROWSER_UNSAFE_IMAGE_TYPES = {"image/heic", "image/heif", "image/heic-sequence", "image/heif-sequence", "image/tiff", "image/tif", "image/avif"}
 
 
 def _get_mongo(request: Request):
@@ -76,9 +79,24 @@ async def _team_ids(request: Request, team_id: str, need: str = "read"):
     return team_oid, org_id, folder_id
 
 
-def _thumbnail_url(team_id: str, file_id: str) -> str:
-    # stable backend-proxied URL; Drive's own thumbnailLink expires/changes between syncs
-    return f"/api/google-drive/teams/{team_id}/receipts/{file_id}/thumbnail"
+def _thumbnail_url(team_id: str, file_id: str, mime: str = "") -> str:
+    # stable backend-proxied URL; Drive's own thumbnailLink expires/changes between syncs.
+    # Browser-unsafe formats get a version tag: their old URLs served undecodable HEIC bytes
+    # that browsers cached for 24h (max-age=86400) — the tag forces a fresh request so the
+    # converted PNG is actually fetched.
+    suffix = "?png=1" if mime in BROWSER_UNSAFE_IMAGE_TYPES else ""
+    return f"/api/google-drive/teams/{team_id}/receipts/{file_id}/thumbnail{suffix}"
+
+
+def _receipt_mime(doc: dict) -> str:
+    """Stored mimeType of a receipt doc ("" when unknown)."""
+    raw_meta = doc.get("receiptMetadata")
+    if isinstance(raw_meta, str) and raw_meta:
+        try:
+            return json.loads(raw_meta).get("mimeType") or ""
+        except json.JSONDecodeError:
+            return ""
+    return ""
 
 
 def _to_out(team_id: str, doc: dict) -> dict:
@@ -99,7 +117,7 @@ def _to_out(team_id: str, doc: dict) -> dict:
             "source": "local_upload",
             "groupName": doc.get("groupName"),
             "groupSource": doc.get("groupSource"),
-            "thumbnail": _thumbnail_url(team_id, file_id) if file_id else None,
+            "thumbnail": _thumbnail_url(team_id, file_id, _receipt_mime(doc)) if file_id else None,
             "contentHash": doc.get("contentHash"),  # consumed (and removed) by _attach_duplicates
             "duplicateReview": doc.get("duplicateReview"),
         }
@@ -123,7 +141,7 @@ def _to_out(team_id: str, doc: dict) -> dict:
         "source": doc.get("createdFrom", "google_drive"),
         "groupName": doc.get("groupName"),
         "groupSource": doc.get("groupSource"),
-        "thumbnail": _thumbnail_url(team_id, file_id) if file_id else None,
+        "thumbnail": _thumbnail_url(team_id, file_id, metadata.get("mimeType") or "") if file_id else None,
         "contentHash": doc.get("contentHash"),
         "duplicateReview": doc.get("duplicateReview"),
     }
@@ -574,11 +592,6 @@ def _render_pdf_first_page(data: bytes) -> bytes:
         pdf.close()
 
 
-# Browsers can't render these in <img> (HEIC/HEIF from iPhones, TIFF from scanners);
-# Pillow alone can't open HEIF — pillow_heif.register_heif_opener() adds the plugin to Pillow.
-BROWSER_UNSAFE_IMAGE_TYPES = {"image/heic", "image/heif", "image/heic-sequence", "image/heif-sequence", "image/tiff", "image/tif", "image/avif"}
-
-
 def ensure_browser_image(data: bytes, mime: str) -> tuple[bytes, str]:
     """Return (bytes, mime) an <img> can always render: PNG for browser-unsafe formats
     (same target as the PDF rasterizer), JPEG/PNG/WebP/GIF untouched. Undecodable images
@@ -686,13 +699,7 @@ async def scan_team_receipt(team_id: str, file_id: str, request: Request, ownerI
 
 async def serve_receipt_thumbnail(request: Request, doc: dict, file_id: str) -> Response:
     """Cache-first image bytes for a receipt doc (shared by the live route and the snapshot route)."""
-    content_type = "application/octet-stream"
-    raw_meta = doc.get("receiptMetadata")
-    if isinstance(raw_meta, str) and raw_meta:
-        try:
-            content_type = json.loads(raw_meta).get("mimeType") or content_type
-        except json.JSONDecodeError:
-            pass
+    content_type = _receipt_mime(doc) or "application/octet-stream"
 
     is_pdf = content_type == "application/pdf"
     if not content_type.startswith("image/") and not is_pdf:
