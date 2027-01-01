@@ -5,6 +5,7 @@ import BlurText from '../components/BlurText'
 import Icon from '../components/Icon'
 import Modal from '../components/Modal'
 import { button } from '../components/button'
+import { OrganizationRequiredEmptyState } from '../components/OrganizationContext'
 import { agentAPI, agentFileUrl } from '../api/agent'
 import { useAgentRun } from '../context/agentRun'
 import { useSelectedOrganization } from '../hooks/useSelectedOrganization'
@@ -133,7 +134,7 @@ function ConversationRow({ conv, active, status, onSelect, onDelete }) {
 	)
 }
 
-export default function Agent() {
+export default function Agent({ goTo }) {
 	const { runs, completedAt, notifyStarted } = useAgentRun()
 	const organization = useSelectedOrganization()
 	const [conversations, setConversations] = useState([])
@@ -272,6 +273,11 @@ export default function Agent() {
 	const onKeyDown = (e) => {
 		if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() }
 	}
+
+	if (!organization) return <>
+		<header className="mb-9"><h1 className="font-display text-[clamp(28px,3vw,42px)] leading-[1.08] tracking-tighter text-ink">AI Agent</h1></header>
+		<OrganizationRequiredEmptyState onGoToOrganization={goTo ? () => goTo('organization') : undefined} />
+	</>
 
 	return (
 		<section className="flex h-[calc(100vh-104px)] min-h-155 w-full gap-6">

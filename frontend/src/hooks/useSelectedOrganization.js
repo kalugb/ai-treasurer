@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 
-const ORG_CHANGED_EVENT = 'ai-treasurer:org-changed'
+export const ORG_CHANGED_EVENT = 'ai-treasurer:org-changed'
 
 export function useSelectedOrganization() {
   const [organization, setOrganization] = useState(() => {
@@ -48,4 +48,17 @@ export function useSelectedOrganization() {
 
 export function dispatchOrgChange(org) {
   window.dispatchEvent(new CustomEvent(ORG_CHANGED_EVENT, { detail: org }))
+}
+
+// Select an org from anywhere (quick-pickers outside the Organization page). Persists to
+// sessionStorage and dispatches the change event; App listens and syncs its own state, so
+// every useSelectedOrganization() consumer updates without a reload.
+export function selectOrganization(org) {
+  try {
+    if (org) sessionStorage.setItem('selectedOrganization', JSON.stringify(org))
+    else sessionStorage.removeItem('selectedOrganization')
+  } catch {
+    /* ignore */
+  }
+  dispatchOrgChange(org)
 }

@@ -343,7 +343,7 @@ export default function Folders({ goTo }) {
 
 	if (!organization) return <>
 		<header className="mb-9"><h1 className="font-display text-[clamp(28px,3vw,42px)] leading-[1.08] tracking-tighter text-ink">Receipts management</h1></header>
-		<OrganizationRequiredEmptyState />
+		<OrganizationRequiredEmptyState onGoToOrganization={() => goTo('organization')} />
 	</>
 
 	return (

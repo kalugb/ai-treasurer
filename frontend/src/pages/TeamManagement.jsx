@@ -351,7 +351,7 @@ function usagePercent(team, used) {
 	return team.budget > 0 ? Math.round((used / team.budget) * 100) : 0
 }
 
-export default function TeamManagement() {
+export default function TeamManagement({ goTo }) {
 	const organization = useSelectedOrganization()
 	const [teams, setTeams] = useState([])
 	const [usedByTeam, setUsedByTeam] = useState({})
@@ -461,7 +461,7 @@ export default function TeamManagement() {
 
 	if (!organization) return <>
 		<header className="mb-9"><h1 className="font-display text-[clamp(28px,3vw,42px)] leading-[1.08] tracking-tighter text-ink">Team management</h1></header>
-		<OrganizationRequiredEmptyState />
+		<OrganizationRequiredEmptyState onGoToOrganization={goTo ? () => goTo('organization') : undefined} />
 	</>
 
 	return (

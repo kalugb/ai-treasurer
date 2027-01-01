@@ -15,7 +15,7 @@ import Tutorial from './pages/Tutorial'
 import SnapshotBanner from './components/SnapshotBanner'
 import { useSnapshotMode } from './context/snapshotMode'
 import NotFound from './pages/NotFound'
-import { dispatchOrgChange } from './hooks/useSelectedOrganization'
+import { dispatchOrgChange, ORG_CHANGED_EVENT } from './hooks/useSelectedOrganization'
 import { SyncStatusProvider } from './context/SyncStatusContext'
 import SyncStatusPill from './components/SyncStatusPill'
 import { AgentRunProvider } from './context/AgentRunProvider'
@@ -64,6 +64,13 @@ export default function App() {
 		} catch { /* ignore */ }
 		dispatchOrgChange(selectedOrganization)
 	}, [selectedOrganization])
+	// quick-pickers on other pages select an org via selectOrganization() — keep App's own state
+	// in sync so the Organization page props and the sidebar label follow without a reload
+	useEffect(() => {
+		const sync = (event) => setSelectedOrganization(event.detail ?? null)
+		window.addEventListener(ORG_CHANGED_EVENT, sync)
+		return () => window.removeEventListener(ORG_CHANGED_EVENT, sync)
+	}, [])
 	useEffect(() => {
 		const move = (event) => {
 			if (!window.__resizing) return
@@ -86,13 +93,13 @@ export default function App() {
 			: page === 'folders'
 			? <Folders goTo={setPage} />
 				: page === 'teams'
-					? <TeamManagement />
+					? <TeamManagement goTo={setPage} />
 					: page === 'reimbursement'
 					? <CashFlow goTo={setPage} />
 				: page === 'snapshots' || page === 'snapshot-view'
 					? <Snapshots goTo={setPage} onView={viewSnapshot} />
 					: page === 'agent'
-						? <Agent />
+						? <Agent goTo={setPage} />
 						: page === 'ai-history'
 							? <AIHistory goTo={setPage} />
 						: page === 'settings'
