@@ -19,6 +19,11 @@ async def scan(llm, filename: str, content_type: str, data: bytes, meta: dict | 
         raise HTTPException(status_code=413, detail="File is too large (max 10 MB).")
 
     if content_type.startswith("image/"):
+        # vision models can't read HEIC/HEIF/TIFF — convert to PNG (same path as the thumbnail).
+        # Lazy import: google_drive imports this module at load time, so a top-level import is circular.
+        from routers.google_drive import ensure_browser_image
+
+        data, content_type = await run_in_threadpool(ensure_browser_image, data, content_type)
         image, mime = data, content_type
         meta["input"] = "image"
     else:

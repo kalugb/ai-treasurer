@@ -74,6 +74,11 @@ export default function AddReceiptModal({ open, onClose, onUpload, scanContext }
 
 	// build the preview: images use an object URL directly; PDFs are rasterized to a PNG so they
 	// flow through the same <img> zoom/pan path (mirrors the backend's pdfium render for Drive PDFs).
+	// HEIC/HEIF/TIFF can't be decoded by the browser (no client-side conversion without a heavy
+	// library) — the placeholder shows instead; the backend converts them to PNG after upload.
+	const browserUnsafe = (file) =>
+		/\.(heic|heif|tiff?|avif)$/i.test(file?.name || '')
+		|| ['image/heic', 'image/heif', 'image/heic-sequence', 'image/heif-sequence', 'image/tiff', 'image/tif', 'image/avif'].includes(file?.type)
 	const pickFile = async (next) => {
 		if (previewUrl) URL.revokeObjectURL(previewUrl)  // revoke the previous preview before replacing it
 		setPreviewUrl(null)
@@ -100,9 +105,15 @@ export default function AddReceiptModal({ open, onClose, onUpload, scanContext }
 			} finally {
 				setRenderingPreview(false)
 			}
-		} else if (next.type.startsWith('image/')) {
+		} else if (next.type.startsWith('image/') && !browserUnsafe(next)) {
 			setPreviewUrl(URL.createObjectURL(next))
-		}  // Excel: no image preview, the placeholder shows the file name
+		}  // Excel and browser-unsafe images: no image preview, the placeholder shows the file name
+	}
+
+	// the type/extension check can miss (e.g. an empty .type) — fall back to the placeholder if <img> can't decode
+	const onPreviewError = () => {
+		if (previewUrl) URL.revokeObjectURL(previewUrl)
+		setPreviewUrl(null)
 	}
 
 	const close = () => { reset(); onClose() }
@@ -177,7 +188,7 @@ export default function AddReceiptModal({ open, onClose, onUpload, scanContext }
 						</div>
 
 						{previewUrl ? (
-							<ZoomableImage key={previewUrl} src={previewUrl} alt={`Preview of ${file.name}`} className="min-h-70 flex-1 rounded-[7px] border border-line bg-paper min-[720px]:min-h-100" />
+							<ZoomableImage key={previewUrl} src={previewUrl} alt={`Preview of ${file.name}`} className="min-h-70 flex-1 rounded-[7px] border border-line bg-paper min-[720px]:min-h-100" onError={onPreviewError} />
 						) : (
 							<div className="grid min-h-70 flex-1 place-items-center rounded-[7px] border border-dashed border-line bg-paper text-center text-muted min-[720px]:min-h-100">
 								{renderingPreview

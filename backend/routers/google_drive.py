@@ -4,6 +4,8 @@ import os
 from datetime import datetime, timezone
 
 import pypdfium2 as pdfium
+import pillow_heif
+from PIL import Image, ImageOps
 from bson import ObjectId
 from bson.errors import InvalidId
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile
@@ -572,16 +574,55 @@ def _render_pdf_first_page(data: bytes) -> bytes:
         pdf.close()
 
 
-def _drive_image_bytes(drive, file_id: str, is_pdf: bool) -> bytes:
-    """Download a Drive receipt (blocking); rasterize PDFs. Runs in a threadpool."""
+# Browsers can't render these in <img> (HEIC/HEIF from iPhones, TIFF from scanners);
+# Pillow alone can't open HEIF — pillow_heif.register_heif_opener() adds the plugin to Pillow.
+BROWSER_UNSAFE_IMAGE_TYPES = {"image/heic", "image/heif", "image/heic-sequence", "image/heif-sequence", "image/tiff", "image/tif", "image/avif"}
+
+
+def ensure_browser_image(data: bytes, mime: str) -> tuple[bytes, str]:
+    """Return (bytes, mime) an <img> can always render: PNG for browser-unsafe formats
+    (same target as the PDF rasterizer), JPEG/PNG/WebP/GIF untouched. Undecodable images
+    return the input unchanged — the caller's 415/502 handling then applies instead of a crash."""
+    if mime not in BROWSER_UNSAFE_IMAGE_TYPES:
+        return data, mime
+    try:
+        pillow_heif.register_heif_opener()  # must be called explicitly: the import alone does NOT register the plugin
+
+        with Image.open(io.BytesIO(data)) as img:
+            img = ImageOps.exif_transpose(img)  # HEIC carries the orientation in EXIF; keep it applied
+            if img.mode not in ("RGB", "L"):
+                img = img.convert("RGB")
+            buffer = io.BytesIO()
+            img.save(buffer, format="PNG")
+            return buffer.getvalue(), "image/png"
+    except Exception as e:
+        print(f"ensure_browser_image: could not convert {mime} ({e}); serving original bytes")
+        return data, mime
+
+
+def _sniff_image_mime(data: bytes) -> str:
+    """Best-effort content type from the image bytes themselves (fallback: octet-stream)."""
+    try:
+        with Image.open(io.BytesIO(data)) as img:
+            return {"WEBP": "image/webp", "JPEG": "image/jpeg", "PNG": "image/png", "GIF": "image/gif"}.get(img.format, "application/octet-stream")
+    except Exception:
+        return "application/octet-stream"
+
+
+def _drive_image_bytes(drive, file_id: str, is_pdf: bool, mime: str = "image/jpeg") -> bytes:
+    """Download a Drive receipt (blocking); rasterize PDFs, convert browser-unsafe images. Runs in a threadpool."""
     data = drive.download_files_bytes(file_id)
-    return _render_pdf_first_page(data) if is_pdf else data
+    if is_pdf:
+        return _render_pdf_first_page(data)
+    return ensure_browser_image(data, mime)[0]
 
 
-def _local_image_bytes(storage_path: str, is_pdf: bool) -> bytes:
-    """Download a local receipt from Supabase (blocking); rasterize PDFs. Runs in a threadpool."""
+def _local_image_bytes(storage_path: str, is_pdf: bool, mime: str = "image/jpeg") -> bytes:
+    """Download a local receipt from Supabase (blocking); rasterize PDFs, convert browser-unsafe images. Runs in a threadpool."""
     data = supabase_ops.download_receipt(storage_path)
-    return _render_pdf_first_page(data) if is_pdf else data
+    if is_pdf:
+        return _render_pdf_first_page(data)
+    return ensure_browser_image(data, mime)[0]
 
 
 @router.get("/teams/{team_id}/receipts/{file_id}/thumbnail")
@@ -661,15 +702,17 @@ async def serve_receipt_thumbnail(request: Request, doc: dict, file_id: str) -> 
     cache = request.app.state.cache
     # version token invalidates the cached bytes when the source file changes
     version = doc.get("storagePath", "") if is_local else _drive_version(raw_meta)
-    cache_key = cache.key_builder(str(doc["_id"]), f"thumb:{version}")
+    # browser-unsafe types get a distinct key segment: entries cached before the PNG
+    # conversion hold raw HEIC bytes, and this bumps them out of the cache
+    cache_key = cache.key_builder(str(doc["_id"]), f"thumb:{version}" + (":png" if content_type in BROWSER_UNSAFE_IMAGE_TYPES else ""))
 
     image = await cache.get_bytes(cache_key)
     if image is None:
         try:
             if is_local:
-                image = await run_in_threadpool(_local_image_bytes, doc.get("storagePath"), is_pdf)
+                image = await run_in_threadpool(_local_image_bytes, doc.get("storagePath"), is_pdf, content_type)
             else:
-                image = await run_for_org(request, doc.get("orgID"), _drive_image_bytes, file_id, is_pdf)
+                image = await run_for_org(request, doc.get("orgID"), _drive_image_bytes, file_id, is_pdf, content_type)
         except HTTPException:
             raise
         except Exception:
@@ -678,6 +721,10 @@ async def serve_receipt_thumbnail(request: Request, doc: dict, file_id: str) -> 
 
     if is_pdf:
         content_type = "image/png"
+    elif content_type in BROWSER_UNSAFE_IMAGE_TYPES:
+        # cached bytes were converted on download (PNG on success, original on failure);
+        # sniff the actual format — the stored mimeType no longer matches the bytes
+        content_type = _sniff_image_mime(image)
 
     # stable URL + long browser cache
     return Response(content=image, media_type=content_type, headers={"Cache-Control": f"public, max-age={THUMBNAIL_CACHE_SECONDS}"})
