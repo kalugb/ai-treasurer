@@ -33,6 +33,16 @@ def _id(value):
     return str(value) if value is not None else None
 
 
+def _filter_dt(value: str | None, label: str):
+    if not value:
+        return None
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        raise HTTPException(status_code=400, detail=f"Invalid {label} date/time")
+    return (parsed.replace(tzinfo=timezone.utc) if parsed.tzinfo is None else parsed).astimezone(timezone.utc)
+
+
 def _scan_out(doc: dict, team_names: dict) -> dict:
     return {
         "id": str(doc["_id"]), "kind": "scan", "trigger": doc.get("trigger"), "runId": _id(doc.get("runId")),
@@ -112,6 +122,7 @@ async def list_history(
     request: Request,
     orgId: str = Query(min_length=1), ownerId: str = Depends(current_owner_id),
     kind: str = Query("all", pattern="^(all|scan|bulk_run)$"),
+    date_from: str | None = Query(None, alias="from"), date_to: str | None = Query(None, alias="to"),
     limit: int = Query(20, ge=1, le=50), offset: int = Query(0, ge=0),
 ):
     """Newest first: bulk runs and standalone scans. A bulk run's own scans are only in that run's detail."""
@@ -120,6 +131,13 @@ async def list_history(
     query = {"orgId": org_oid, "userId": user}
     standalone = {"kind": "scan", "trigger": {"$ne": "bulk"}}
     query["$or"] = {"all": [{"kind": "bulk_run"}, standalone], "scan": [standalone], "bulk_run": [{"kind": "bulk_run"}]}[kind]
+    start, end = _filter_dt(date_from, "from"), _filter_dt(date_to, "to")
+    if start or end:
+        query["startedAt"] = {}
+        if start:
+            query["startedAt"]["$gte"] = start
+        if end:
+            query["startedAt"]["$lte"] = end
 
     def load():
         docs = list(col.find(query).sort("startedAt", -1).skip(offset).limit(limit + 1))
