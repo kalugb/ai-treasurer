@@ -11,7 +11,8 @@ import OrgManage from './OrgManage'
 import { clearOrgAccessCache } from '../hooks/useOrgAccess'
 import { formatMoney as money } from '../api/money'
 
-function DeleteOrgModal({ org, ownerId, onClose, onDelete }) {
+function DeleteOrgModal({ org, ownerId, mode = 'delete', onClose, onConfirm }) {
+	const leaving = mode === 'leave'
 	const field = 'grid gap-2 text-xs font-bold text-ink'
 	const input = 'h-10 w-full rounded-lg border border-line bg-paper px-3 text-[13px] text-ink outline-none focus:border-blue focus:shadow-[0_0_0_3px_var(--color-blue-ring)]'
 	const [confirmation, setConfirmation] = useState('')
@@ -22,17 +23,18 @@ function DeleteOrgModal({ org, ownerId, onClose, onDelete }) {
 	const matches = confirmation === org.orgName
 
 	useEffect(() => {
+		if (leaving) return undefined
 		let cancelled = false
 		organizationAPI.deleteImpact(org.id, ownerId)
 			.then((res) => { if (!cancelled) setImpact(res) })
 			.catch(() => { if (!cancelled) setFailed(true) })
 		return () => { cancelled = true }
-	}, [org.id, ownerId, attempt])
+	}, [org.id, ownerId, attempt, leaving])
 
-	const confirmDelete = async () => {
+	const confirm = async () => {
 		setDeleting(true)
 		try {
-			await onDelete(org)
+			await onConfirm(org)
 		} finally {
 			setDeleting(false)
 		}
@@ -43,23 +45,23 @@ function DeleteOrgModal({ org, ownerId, onClose, onDelete }) {
 			<div className="max-h-[90vh] w-[min(100%,560px)] overflow-y-auto rounded-[14px] border border-line bg-white p-6 shadow-[0_20px_50px_rgb(28_35_36/18%)]" role="dialog" aria-modal="true" aria-labelledby="delete-org-title">
 				<div className="mb-6 flex items-start justify-between gap-5">
 					<div>
-						<h2 id="delete-org-title" className="font-display text-[20px] tracking-[-0.03em]">Delete {org.orgName}?</h2>
-						<p className="mt-1.5 text-[13px] leading-6 text-muted">This action cannot be undone. All organization settings will be permanently removed.</p>
+						<h2 id="delete-org-title" className="font-display text-[20px] tracking-[-0.03em]">{leaving ? `Leave ${org.orgName}?` : `Delete ${org.orgName}?`}</h2>
+						<p className="mt-1.5 text-[13px] leading-6 text-muted">{leaving ? 'You will lose access to this organization and its data.' : 'This action cannot be undone. All organization settings will be permanently removed.'}</p>
 					</div>
 					<button className="rounded-lg px-2 py-1 text-xs font-bold text-blue focus-visible:outline-[3px] focus-visible:outline-blue-ring" type="button" onClick={onClose}>Close</button>
 				</div>
 				<div className="grid gap-5">
 					<div className="rounded-lg border border-red-200 bg-red-50 p-4 text-[13px] leading-6 text-red-800">
-						Deleting this organization is irreversible. Type the exact organization name below to confirm.
+						{leaving ? 'Leaving this organization cannot be undone. Type the exact organization name below to confirm.' : 'Deleting this organization is irreversible. Type the exact organization name below to confirm.'}
 					</div>
-					{impact === null && !failed && <p className="flex items-center gap-2 text-xs text-muted"><Icon name="spinner" size={14} /> Checking what this organization contains…</p>}
-					{failed && (
+					{!leaving && impact === null && !failed && <p className="flex items-center gap-2 text-xs text-muted"><Icon name="spinner" size={14} /> Checking what this organization contains…</p>}
+					{!leaving && failed && (
 						<p className="text-xs font-bold text-red-700" role="alert">
 							Couldn’t check what this organization contains, so it can’t be deleted safely yet.{' '}
 							<button className="text-blue underline" type="button" onClick={() => { setFailed(false); setImpact(null); setAttempt((n) => n + 1) }}>Retry</button>
 						</p>
 					)}
-					{impact && (impact.teams > 0 || impact.receipts > 0 || impact.records > 0 || impact.snapshots > 0 || impact.cashIns > 0) && (
+					{!leaving && impact && (impact.teams > 0 || impact.receipts > 0 || impact.records > 0 || impact.snapshots > 0 || impact.cashIns > 0) && (
 						<div className="rounded-lg border border-red-300 bg-red-50 p-4 text-[13px] leading-6 text-red-900" role="alert">
 							<strong className="block">This will also permanently delete:</strong>
 							<ul className="mt-1 list-disc pl-5">
@@ -77,7 +79,7 @@ function DeleteOrgModal({ org, ownerId, onClose, onDelete }) {
 					</label>
 					<div className="flex justify-end gap-2 border-t border-line pt-5">
 						<button className={button.secondary} type="button" onClick={onClose} disabled={deleting}>Cancel</button>
-						<button className={`${button.danger} disabled:cursor-not-allowed disabled:opacity-40`} type="button" disabled={!matches || !impact || deleting} onClick={confirmDelete}>{deleting ? 'Deleting…' : 'Delete organization'}</button>
+						<button className={`${button.danger} disabled:cursor-not-allowed disabled:opacity-40`} type="button" disabled={!matches || (!leaving && !impact) || deleting} onClick={confirm}>{deleting ? (leaving ? 'Leaving…' : 'Deleting…') : (leaving ? 'Leave organization' : 'Delete organization')}</button>
 					</div>
 				</div>
 			</div>
@@ -97,6 +99,7 @@ export default function Organization({ selectedId = null, onSelect }) {
 	const [loading, setLoading] = useState(true)
 	const [saving, setSaving] = useState(false)
 	const [deletingOrg, setDeletingOrg] = useState(null)
+	const [leavingOrg, setLeavingOrg] = useState(null)
 	const hasFetched = useRef(false)
 	const ownerIdRef = useRef(null)
 
@@ -143,7 +146,6 @@ export default function Organization({ selectedId = null, onSelect }) {
 	useEffect(() => { loadMyRequests() }, [])
 
 	const leave = async (org) => {
-		if (!window.confirm(`Leave ${org.orgName}? You will lose access to its data.`)) return
 		try {
 			await orgsAPI.leave(org.id)
 			clearOrgAccessCache()
@@ -152,6 +154,8 @@ export default function Organization({ selectedId = null, onSelect }) {
 			setToast({ type: 'success', message: `You left ${org.orgName}.` })
 		} catch (error) {
 			setToast({ type: 'error', message: error?.response?.data?.detail || 'Could not leave the organization.' })
+		} finally {
+			setLeavingOrg(null)
 		}
 	}
 
@@ -237,7 +241,7 @@ export default function Organization({ selectedId = null, onSelect }) {
 					{loading ? <ListSkeleton rows={3} label="Loading organizations" /> : list.length ? list.map((org) => {
 						const created = formatCreatedAt(org.createdAt)
 						const isSelected = org.id === selectedId
-						return <div className={`flex items-center gap-3 border-t border-line py-4 ${isSelected ? 'rounded-lg bg-blue-soft/40 -mx-2 px-2' : ''}`} key={org.id}><span className="grid size-8.5 shrink-0 place-items-center rounded-lg bg-blue-soft text-blue"><Icon name="grid" size={16} /></span><span className="grid flex-1 gap-1.25"><strong className="flex items-center gap-2">{org.orgName}{org.role && <span className="rounded-full bg-blue-soft px-2 py-0.5 text-[10px] font-bold uppercase text-blue">{org.role}</span>}{isSelected && <span className="rounded-full bg-blue px-2 py-0.5 text-[10px] font-bold text-white">Selected</span>}</strong>{created && <small className="text-xs text-muted">Created {created}</small>}</span><span className="flex items-center gap-2"><button className={`rounded-md border px-1.75 py-1.25 text-[10px] font-bold ${isSelected ? 'border-blue bg-blue text-white' : 'border-line bg-transparent text-blue hover:border-blue hover:bg-blue-soft'}`} onClick={() => select(org)} disabled={isSelected} aria-pressed={isSelected}>{isSelected ? 'Selected' : 'Select'}</button>{(org.role === 'owner' || org.role === 'admin') && <button className="relative rounded-md border border-line bg-transparent px-1.75 py-1.25 text-[10px] font-bold text-blue hover:border-blue hover:bg-blue-soft" onClick={() => setManaging(org)} aria-label={org.pendingRequests ? `Manage, ${org.pendingRequests} pending join request${org.pendingRequests === 1 ? '' : 's'}` : 'Manage'} title={org.pendingRequests ? `${org.pendingRequests} pending join request${org.pendingRequests === 1 ? '' : 's'}` : undefined}>Manage{org.pendingRequests > 0 && <span className="absolute -top-2 -right-2 grid h-4.5 min-w-4.5 place-items-center rounded-full bg-red-600 px-1 text-[10px] leading-none font-bold text-white" aria-hidden="true">{org.pendingRequests > 9 ? '9+' : org.pendingRequests}</span>}</button>}{org.role === 'owner' ? <button className={button.dangerSm} onClick={() => setDeletingOrg(org)}>Remove</button> : <button className={button.dangerSm} onClick={() => leave(org)}>Leave</button>}</span></div>
+						return <div className={`flex items-center gap-3 border-t border-line py-4 ${isSelected ? 'rounded-lg bg-blue-soft/40 -mx-2 px-2' : ''}`} key={org.id}><span className="grid size-8.5 shrink-0 place-items-center rounded-lg bg-blue-soft text-blue"><Icon name="grid" size={16} /></span><span className="grid flex-1 gap-1.25"><strong className="flex items-center gap-2">{org.orgName}{org.role && <span className="rounded-full bg-blue-soft px-2 py-0.5 text-[10px] font-bold uppercase text-blue">{org.role}</span>}{isSelected && <span className="rounded-full bg-blue px-2 py-0.5 text-[10px] font-bold text-white">Selected</span>}</strong>{created && <small className="text-xs text-muted">Created {created}</small>}</span><span className="flex items-center gap-2"><button className={`rounded-md border px-1.75 py-1.25 text-[10px] font-bold ${isSelected ? 'border-blue bg-blue text-white' : 'border-line bg-transparent text-blue hover:border-blue hover:bg-blue-soft'}`} onClick={() => select(org)} disabled={isSelected} aria-pressed={isSelected}>{isSelected ? 'Selected' : 'Select'}</button>{(org.role === 'owner' || org.role === 'admin') && <button className="relative rounded-md border border-line bg-transparent px-1.75 py-1.25 text-[10px] font-bold text-blue hover:border-blue hover:bg-blue-soft" onClick={() => setManaging(org)} aria-label={org.pendingRequests ? `Manage, ${org.pendingRequests} pending join request${org.pendingRequests === 1 ? '' : 's'}` : 'Manage'} title={org.pendingRequests ? `${org.pendingRequests} pending join request${org.pendingRequests === 1 ? '' : 's'}` : undefined}>Manage{org.pendingRequests > 0 && <span className="absolute -top-2 -right-2 grid h-4.5 min-w-4.5 place-items-center rounded-full bg-red-600 px-1 text-[10px] leading-none font-bold text-white" aria-hidden="true">{org.pendingRequests > 9 ? '9+' : org.pendingRequests}</span>}</button>}{org.role === 'owner' ? <button className={button.dangerSm} onClick={() => setDeletingOrg(org)}>Remove</button> : <button className={button.dangerSm} onClick={() => setLeavingOrg(org)}>Leave</button>}</span></div>
 					}) : empty}
 				</div>
 			</section>
@@ -258,7 +262,8 @@ export default function Organization({ selectedId = null, onSelect }) {
 			{myRequests.length > 0 && <section className="mt-5 grid gap-3 rounded-[14px] border border-line bg-white p-5.5 max-[560px]:p-4"><h2 className="font-display text-[17px] tracking-[-0.03em]">Your join requests</h2>{myRequests.map((r) => <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3 text-[13px]" key={r.id}><span><strong>{r.orgName || 'Organization'}</strong><small className="ml-2 text-xs text-muted">{new Date(r.createdAt).toLocaleDateString()}</small></span><span className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${r.status === 'approved' ? 'bg-green-soft text-green' : r.status === 'rejected' ? 'bg-red-50 text-red-700' : 'bg-blue-soft text-blue'}`}>{r.status === 'rejected' && r.cooldownUntil && new Date(r.cooldownUntil) > new Date() ? `Declined, ask again after ${new Date(r.cooldownUntil).toLocaleString()}` : r.status}</span></div>)}</section>}
 			{showJoin && <JoinOrgModal onClose={() => setShowJoin(false)} onRequested={loadMyRequests} />}
 			{showModal && <div className="fixed inset-0 z-20 grid place-items-center bg-[rgb(28_35_36/38%)] p-5" role="presentation" onMouseDown={(event) => event.target === event.currentTarget && closeModal()}><div className="max-h-full w-[min(100%,480px)] overflow-y-auto rounded-[14px] border border-line bg-white p-6 shadow-[0_20px_50px_rgb(28_35_36/18%)]" role="dialog" aria-modal="true" aria-labelledby="organization-modal-title"><div className="mb-6 flex items-start justify-between gap-4"><div><h2 id="organization-modal-title" className="font-display text-[20px] tracking-[-0.03em]">Add organization</h2><p className="mt-1.5 text-[13px] leading-6 text-muted">Give this organization a clear, recognizable name.</p></div><button className="rounded-lg px-2 py-1 text-xs font-bold text-blue focus-visible:outline-[3px] focus-visible:outline-blue-ring" type="button" onClick={closeModal}>Close</button></div><form className="grid gap-5" onSubmit={save}><label className="grid gap-2 text-xs font-bold text-ink"><span>Organization name {fieldRequired}</span><input className="h-10 w-full rounded-lg border border-line bg-paper px-3 text-[13px] text-ink outline-none focus:border-blue focus:shadow-[0_0_0_3px_var(--color-blue-ring)]" value={name} onChange={(event) => setName(event.target.value)} placeholder="e.g. Acme Inc." autoFocus disabled={saving} /></label><div className="flex gap-2 border-t border-line pt-5"><button className={button.primary} type="submit" disabled={saving}>{saving ? 'Saving...' : 'Create organization'}</button><button className={button.secondary} type="button" onClick={closeModal} disabled={saving}>Cancel</button></div></form></div></div>}
-			{deletingOrg && <DeleteOrgModal org={deletingOrg} ownerId={userKey} onClose={() => setDeletingOrg(null)} onDelete={(org) => remove(org.id)} />}
+			{deletingOrg && <DeleteOrgModal org={deletingOrg} ownerId={userKey} onClose={() => setDeletingOrg(null)} onConfirm={(org) => remove(org.id)} />}
+			{leavingOrg && <DeleteOrgModal org={leavingOrg} mode="leave" onClose={() => setLeavingOrg(null)} onConfirm={leave} />}
 		</>
 	)
 }

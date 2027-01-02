@@ -117,8 +117,16 @@ def audit(db: Database, org_oid: ObjectId, actor: str, action: str, target: str 
 
 
 def list_audit(db: Database, org_oid: ObjectId, limit: int = 100, skip: int = 0) -> list[dict]:
-    rows = db[AUDIT_COLLECTION].find({"orgId": org_oid}).sort("at", -1).skip(skip).limit(min(limit, 200))
-    return [{"id": str(r["_id"]), "actorId": r["actorId"], "action": r["action"], "targetUserId": r.get("targetUserId"),
+    rows = list(db[AUDIT_COLLECTION].find({"orgId": org_oid}).sort("at", -1).skip(skip).limit(min(limit, 200)))
+    user_ids = {r["actorId"] for r in rows} | {r["targetUserId"] for r in rows if r.get("targetUserId")}
+    users = {u["userKey"]: u for u in db[USER_COLLECTION].find({"userKey": {"$in": list(user_ids)}})} if user_ids else {}
+
+    def name(user_id):
+        user = users.get(user_id) or {}
+        return user.get("displayName") or user.get("username") or ""
+
+    return [{"id": str(r["_id"]), "actorId": r["actorId"], "actorName": name(r["actorId"]), "action": r["action"],
+             "targetUserId": r.get("targetUserId"), "targetName": name(r["targetUserId"]) if r.get("targetUserId") else None,
              "before": r.get("before"), "after": r.get("after"), "at": r["at"]} for r in rows]
 
 

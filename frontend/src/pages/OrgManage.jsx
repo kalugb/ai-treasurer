@@ -247,7 +247,7 @@ export default function OrgManage({ org, me, onBack, onPendingChange, onRename }
               const name = (id) => members.find((m) => m.userId === id)?.displayName ?? id
               return (
                 <div className="border-t border-line py-2.5 text-xs" key={a.id}>
-                  <strong>{ACTION_LABELS[a.action] ?? a.action}</strong> by {name(a.actorId)}{a.targetUserId && a.targetUserId !== a.actorId ? ` for ${name(a.targetUserId)}` : ''} <span className="text-muted">· {when(a.at)}</span>
+                  <strong>{ACTION_LABELS[a.action] ?? a.action}</strong> by {a.actorName || name(a.actorId)}{a.targetUserId && a.targetUserId !== a.actorId ? ` for ${a.targetName || name(a.targetUserId)}` : ''} <span className="text-muted">· {when(a.at)}</span>
                   {(a.before || a.after) && <div className="mt-1 font-mono text-[11px] text-muted">{JSON.stringify(a.before)} → {JSON.stringify(a.after)}</div>}
                 </div>
               )
