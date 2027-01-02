@@ -72,6 +72,9 @@ async def _team_ids(request: Request, team_id: str, need: str = "read"):
     except (HTTPException, InvalidId):
         raise HTTPException(status_code=404, detail="Team not found")  # same answer as a missing team
     allowed = role_at_least(member.get("role"), ADMIN) if need == "admin" else has_permission(member, f"receipts.{need}", str(team_oid))
+    # For admin-level Drive operations, also check google_drive.sync permission (covers members granted it)
+    if need == "admin" and not allowed:
+        allowed = has_permission(member, "google_drive.sync", str(team_oid))
     if not allowed:
         raise HTTPException(status_code=403, detail="You don't have permission to do this")
     request.state.member = member

@@ -73,7 +73,23 @@ function PermissionEditor({ member, teams, onSave, onCancel, busy }) {
         <Choice checked={draft['receipts.write'] === true} onChange={(e) => setDraft({ ...draft, 'receipts.write': e.target.checked })} label="Create, edit and delete receipts" hint="Off: they can view those receipts but not change them." />
       </Section>
 
-      <p className="rounded-md bg-white p-2.5 text-[11px] leading-5 text-muted">Always the same for members, whatever you tick: cash flow and the dashboard are read-only, and snapshots, Google Drive sync, join requests and settings are for the owner and admins.</p>
+      <Section title="Can they sync Google Drive?" help="Allow this member to sync receipts from Google Drive for some or all teams. Owner and admin always have this capability.">
+        <Choice type="radio" name={`google_drive-${member.userId}`} checked={draft['google_drive.sync'] === 'all' || (!Array.isArray(draft['google_drive.sync']) && !draft['google_drive.sync'])} onChange={() => setDraft({ ...draft, 'google_drive.sync': 'all' })} label="All teams" hint="Can sync for any team, including new ones created later." />
+        <Choice type="radio" name={`google_drive-${member.userId}`} checked={Array.isArray(draft['google_drive.sync'])} onChange={() => setDraft({ ...draft, 'google_drive.sync': [] })} label="Only specific teams" hint="Tick the teams they may sync for." />
+        {draft['google_drive.sync'] === 'all' && <span className="text-xs text-muted">Syncing all teams</span>}
+        {Array.isArray(draft['google_drive.sync']) && draft['google_drive.sync'].length === 0 && <span className="text-xs text-muted">No teams selected</span>}
+        {Array.isArray(draft['google_drive.sync']) && <div className="ml-6 flex flex-wrap gap-2">
+          {teams.length ? teams.map((t) => {
+            const isSelected = Array.isArray(draft['google_drive.sync']) && draft['google_drive.sync'].includes(t.id);
+            const newSync = isSelected
+              ? draft['google_drive.sync'].filter((tid) => tid !== t.id)
+              : [...(draft['google_drive.sync'] || []), t.id];
+            return <label className={`flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-xs ${isSelected ? 'border-blue bg-blue-soft text-blue' : 'border-line bg-white text-ink'}`} key={t.id}><input type="checkbox" checked={isSelected} onChange={() => setDraft({ ...draft, 'google_drive.sync': newSync }) } /> {t.name}</label>;
+          }) : <span className="text-xs text-muted">This organization has no teams yet.</span>}
+        </div>}
+      </Section>
+
+      <p className="rounded-md bg-white p-2.5 text-[11px] leading-5 text-muted">Always the same for members, whatever you tick: cash flow and the dashboard are read-only, and snapshots, join requests and settings are for the owner and admins.</p>
       <div className="flex gap-2"><button className={button.primary} type="button" disabled={busy} onClick={() => onSave(draft)}>Save permissions</button><button className={button.secondary} type="button" onClick={onCancel}>Cancel</button></div>
     </div>
   )
@@ -147,6 +163,10 @@ export default function OrgManage({ org, me, onBack, onPendingChange, onRename }
     bits.push(p['teams.access'] === 'all' ? 'all teams' : `${p['teams.access'].length} team${p['teams.access'].length === 1 ? '' : 's'}`)
     if (p['teams.write']) bits.push('edit teams')
     if (p['receipts.write']) bits.push('edit receipts')
+    if (p['google_drive.sync']) {
+      const sd = p['google_drive.sync']
+      bits.push(Array.isArray(sd) ? `${sd.length} team${sd.length === 1 ? '' : 's'}` : 'all teams')
+    }
     return bits.join(', ')
   }
 

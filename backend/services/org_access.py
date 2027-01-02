@@ -17,6 +17,7 @@ PERMISSION_DEFAULTS: dict = {
     "teams.access": [],  # "all" or a list of team ids
     "teams.write": False,
     "receipts.write": False,
+    "google_drive.sync": [],  # "all" or a list of team ids; [] means no teams
 }
 _BOOL_KEYS = {"teams.write", "receipts.write"}
 # Not stored: whoever can open a team can read its receipts. Owner and admin pass this too.
@@ -38,6 +39,8 @@ def valid_permission(key: str, value) -> bool:
     if key in _BOOL_KEYS:
         return isinstance(value, bool)
     if key == "teams.access":
+        return value == "all" or (isinstance(value, list) and all(isinstance(v, str) for v in value))
+    if key == "google_drive.sync":
         return value == "all" or (isinstance(value, list) and all(isinstance(v, str) for v in value))
     return False
 
@@ -74,6 +77,21 @@ def has_permission(member: dict | None, key: str, team_id: str | None = None) ->
         return perms["receipts.write"] is True and (team_id is None or has_permission(member, "teams.access", team_id))
     if key == "receipts.read":  # receipts follow team access: no team access, no receipts
         return has_permission(member, "teams.access", team_id) if team_id is not None else bool(perms["teams.access"])
+    # google_drive.sync: owner and admin always have it; members need explicit grant.
+    if key == "google_drive.sync":
+        if is_privileged(member["role"]):
+            return True
+        # For members, check the stored permissions (not cleaned via PERMISSION_DEFAULTS,
+        # because the default "all" would give everyone sync access).
+        stored = member.get("permissions") or {}
+        sync_perm = stored.get("google_drive.sync")
+        if sync_perm is None:
+            return False
+        if sync_perm == "all":
+            return True
+        if isinstance(sync_perm, list) and team_id is not None:
+            return team_id in sync_perm
+        return False
     return False
 
 

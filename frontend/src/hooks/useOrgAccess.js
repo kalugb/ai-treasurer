@@ -12,6 +12,7 @@ export function orgAccess(entry) {
   const isOwner = role === 'owner'
   const isAdmin = role === 'owner' || role === 'admin'
   const flag = (key) => isAdmin || perms[key] === true
+  const canSyncGoogleDrive = isOwner || isAdmin || perms['google_drive.sync'] === 'all' || (Array.isArray(perms['google_drive.sync']) && perms['google_drive.sync'].length > 0)
   return {
     loaded: Boolean(entry),
     role,
@@ -19,6 +20,7 @@ export function orgAccess(entry) {
     isAdmin,
     canWriteTeams: flag('teams.write'),
     canWriteReceipts: flag('receipts.write'),
+    canSyncGoogleDrive,
   }
 }
 

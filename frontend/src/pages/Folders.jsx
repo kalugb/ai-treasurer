@@ -376,7 +376,7 @@ export default function Folders({ goTo }) {
 							selectableCount={selectableIds.length} allSelected={allSelected} onSelectAll={() => setSelectedIds(allSelected ? new Set() : new Set(selectableIds))}
 							duplicateCounts={{ pending: duplicateCount('pending'), confirmed: duplicateCount('confirmed'), dismissed: duplicateCount('dismissed') }}
 							readOnly={readOnly} selecting={selecting} selectMode={selectMode} selectedCount={selectedIds.size} deleting={deleting}
-							refreshing={refreshing} syncing={syncing} canSync={access.isAdmin && Boolean(team?.googleDriveFolderId) && (drive.connected || drive.loading)}
+							refreshing={refreshing} syncing={syncing} canSync={access.canSyncGoogleDrive && Boolean(team?.googleDriveFolderId) && (drive.connected || drive.loading)}
 							syncHelp={syncHelp({ connected: drive.connected, loading: drive.loading, folderId: team?.googleDriveFolderId, syncing })}
 							unsetCount={unsetCount} localCount={localReceiptCount}
 							onRefresh={handleRefresh} onSync={handleSync} onFillMissing={() => setAmountsOpen(true)}
